@@ -3,1695 +3,754 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Emotion-Conditioned Game Music Synthesizer</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Tonejs MIDI library to parse uploaded MIDI files client-side -->
+  <title>Emotion-Conditioned Interactive Game Music</title>
   <script src="https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.28/build/Midi.min.js"></script>
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@300;400;500;600;700&display=swap');
-    
-    .retro-font {
-      font-family: 'Press Start 2P', monospace;
+    :root {
+      --bg: #0b0f19;
+      --card-bg: #121826;
+      --border: #1f293d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --joy: #10b981;
+      --boss: #ef4444;
+      --sad: #6366f1;
+      --peace: #f59e0b;
     }
-
-    /* Dynamic Theme glow styles */
-    .glow-joy { box-shadow: 0 0 25px -4px rgba(16, 185, 129, 0.4); }
-    .glow-boss { box-shadow: 0 0 25px -4px rgba(239, 68, 68, 0.4); }
-    .glow-sad { box-shadow: 0 0 25px -4px rgba(59, 130, 246, 0.4); }
-    .glow-peaceful { box-shadow: 0 0 25px -4px rgba(20, 184, 166, 0.4); }
-
-    .glass-panel {
-      background: rgba(15, 23, 42, 0.82);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
     }
-
-    /* Custom range styling */
-    input[type=range] {
-      -webkit-appearance: none;
-      height: 6px;
-      border-radius: 9999px;
-      background: #334155;
-      outline: none;
+    .container {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
     }
-    input[type=range]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #10b981;
+    header {
+      text-align: center;
+      padding: 10px 0;
+    }
+    header h1 {
+      font-size: 26px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    header p {
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    select, button, input[type="file"] {
+      font-family: inherit;
+    }
+    select {
+      background: #1a2234;
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 14px;
       cursor: pointer;
-      box-shadow: 0 0 10px rgba(16, 185, 129, 0.8);
-      transition: transform 0.1s ease;
+      outline: none;
+      transition: border-color 0.2s;
     }
-    input[type=range]::-webkit-slider-thumb:hover {
-      transform: scale(1.2);
+    select:focus {
+      border-color: var(--primary);
     }
+    .emotion-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .emotion-btn {
+      background: #162032;
+      border: 2px solid transparent;
+      border-radius: 10px;
+      padding: 14px;
+      text-align: left;
+      cursor: pointer;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .emotion-btn:hover {
+      transform: translateY(-2px);
+      background: #1c283f;
+    }
+    .emotion-btn.active[data-emo="joy"] { border-color: var(--joy); background: rgba(16, 185, 129, 0.12); }
+    .emotion-btn.active[data-emo="boss"] { border-color: var(--boss); background: rgba(239, 68, 68, 0.12); }
+    .emotion-btn.active[data-emo="sad"] { border-color: var(--sad); background: rgba(99, 102, 241, 0.12); }
+    .emotion-btn.active[data-emo="peace"] { border-color: var(--peace); background: rgba(245, 158, 11, 0.12); }
+
+    .emotion-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .emotion-desc {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .visualizer-container {
+      position: relative;
+      width: 100%;
+      height: 140px;
+      background: #090d16;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .btn {
+      background: var(--primary);
+      color: #0b0f19;
+      border: none;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: filter 0.2s, transform 0.1s;
+    }
+    .btn:hover { filter: brightness(1.15); }
+    .btn:active { transform: scale(0.98); }
+    .btn-secondary {
+      background: #243048;
+      color: #fff;
+    }
+    .btn-secondary:hover { background: #2d3c5a; }
+    .status-bar {
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      margin-top: 10px;
+      padding: 0 4px;
+    }
+    .loading-spin {
+      display: inline-block;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-emerald-500 selection:text-white flex flex-col justify-between">
+<body>
 
-  <!-- Ambient Light Orbs -->
-  <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
-    <div id="orb-1" class="absolute -top-32 -left-32 w-96 h-96 rounded-full blur-[120px] opacity-35 transition-all duration-700 bg-emerald-500"></div>
-    <div id="orb-2" class="absolute -bottom-32 -right-32 w-96 h-96 rounded-full blur-[120px] opacity-25 transition-all duration-700 bg-amber-400"></div>
-  </div>
-
-  <!-- Header -->
-  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center space-x-3">
-        <div id="logo-icon-box" class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-amber-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 transition-all duration-500">
-          <i data-lucide="music" class="w-5 h-5 text-slate-950 stroke-[2.5]"></i>
-        </div>
-        <div>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
-            Emotion-Conditioned Game Music Engine
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">VGMIDI DSP</span>
-          </h1>
-          <p class="text-xs text-slate-400 hidden sm:block">交互式游戏情感音乐生成与多声道声学重构引擎</p>
-        </div>
-      </div>
-      
-      <!-- Right Controls -->
-      <div class="flex items-center gap-2">
-        <button id="btn-share" class="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition border border-slate-700/60" title="复制包含当前情绪与旋律的专属分享链接">
-          <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
-          <span>分享链接</span>
-        </button>
-        <button id="btn-export-wav" class="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/30 transition border border-emerald-400/40">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>导出 16-Bit WAV</span>
-        </button>
-      </div>
-    </div>
+<div class="container">
+  <header>
+    <h1>🎮 Emotion-Conditioned Interactive Game Music</h1>
+    <p>多情绪交互式游戏音乐重构与立体声合成系统 (WebDSP 引擎)</p>
   </header>
 
-  <!-- Main Content Layout -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full space-y-6">
+  <div class="card">
+    <div class="form-group">
+      <label for="trackSelect">🎼 选择曲目 (从你的 GitHub midi_files 加载 / 22 首经典)</label>
+      <select id="trackSelect">
+        <optgroup label="🐉 勇者斗恶龙 (Dragon Quest)">
+          <option value="Dragon Quest_NES_Dragon Quest_Battle Theme.mid">Dragon Quest - 战斗主题曲 (Battle Theme)</option>
+          <option value="Dragon Quest_NES_Dragon Quest_Castle Theme.mid">Dragon Quest - 城堡王宫曲 (Castle Theme)</option>
+        </optgroup>
+        <optgroup label="⚔️ 最终幻想 VII (Final Fantasy VII)">
+          <option value="Final Fantasy_PS1_Final Fantasy VII_Main Theme.mid">Final Fantasy VII - 主旋律 (Main Theme)</option>
+          <option value="Final Fantasy_PS1_Final Fantasy VII_Battle Theme.mid">Final Fantasy VII - 战斗主题曲 (Battle Theme)</option>
+          <option value="Final Fantasy_PS1_Final Fantasy VII_Anxious Heart.mid">Final Fantasy VII - 焦虑之心 (Anxious Heart)</option>
+          <option value="Final Fantasy_PS1_Final Fantasy VII_Cait Siths Theme.mid">Final Fantasy VII - 凯特·西主题 (Cait Sith)</option>
+          <option value="Final Fantasy_PS1_Final Fantasy VII_Mark of the Traitor.mid">Final Fantasy VII - 叛徒的烙印 (Mark of the Traitor)</option>
+          <option value="Final Fantasy_PS1_Final Fantasy VII_Weapon Raid.mid">Final Fantasy VII - 巨兵突袭 (Weapon Raid)</option>
+          <option value="Final Fantasy_PS1_Final Fantasy VII_Who Are You.mid">Final Fantasy VII - 你是谁 (Who Are You)</option>
+        </optgroup>
+        <optgroup label="🍄 超级马里奥 (Super Mario)">
+          <option value="Super Mario_NES_Super Mario Bros_Main Theme.mid" selected>Super Mario Bros - 地面主旋律 (Main Theme)</option>
+          <option value="Super Mario_N64_Super Mario 64_Princess Secret Slide.mid">Super Mario 64 - 桃花公主秘密滑道 (Princess Secret Slide)</option>
+          <option value="Super Mario_N64_Super Mario 64_Koopas Theme.mid">Super Mario 64 - 库巴决战 (Koopa's Theme)</option>
+          <option value="Super Mario_N64_Super Mario 64_Haunted Merry Go Round.mid">Super Mario 64 - 幽灵旋转木马 (Merry Go Round)</option>
+        </optgroup>
+        <optgroup label="🗡️ 塞尔达传说 (The Legend of Zelda)">
+          <option value="The Legend of Zelda_N64_The Legend of Zelda Ocarina of Time_Zeldas Lullaby.mid">塞尔达传说: 时之笛 - 塞尔达摇篮曲 (Zelda's Lullaby)</option>
+          <option value="The Legend of Zelda_N64_The Legend of Zelda Ocarina of Time_Windmill Hut.mid">塞尔达传说: 时之笛 - 风车小屋 / 风暴之歌 (Windmill Hut)</option>
+          <option value="The Legend of Zelda_N64_The Legend of Zelda Ocarina of Time_Introduction.mid">塞尔达传说: 时之笛 - 开篇序曲 (Introduction)</option>
+        </optgroup>
+        <optgroup label="🗿 旺达与巨像 (Shadow of the Colossus)">
+          <option value="Other_PS2_Shadow of the Colossus_Memories.mid">Shadow of the Colossus - 回忆 (Memories)</option>
+          <option value="Other_PS2_Shadow of the Colossus_Prayer.mid">Shadow of the Colossus - 祈祷 (Prayer)</option>
+          <option value="Other_PS2_Shadow of the Colossus_The Farthest Land.mid">Shadow of the Colossus - 极远之地 (The Farthest Land)</option>
+        </optgroup>
+        <optgroup label="❄️ 魔兽世界 & 印第安纳琼斯">
+          <option value="Other_PC_World of Warcraft Wrath of the Lich King_Arthas my Son.mid">魔兽世界: 巫妖王之怒 - 阿尔萨斯我的儿子</option>
+          <option value="Indiana Jones_PC_Indiana Jones and the Fate of Atlantis_Crossing.mid">印第安纳琼斯: 亚特兰蒂斯之命 - Crossing</option>
+          <option value="Indiana Jones_PC_Indiana Jones and the Last Crusade_The Holy Grail.mid">印第安纳琼斯: 圣战奇兵 - The Holy Grail</option>
+        </optgroup>
+      </select>
+    </div>
 
-    <!-- Step 1: Emotion Mode Selection Banner -->
-    <div class="glass-panel rounded-2xl p-5 shadow-2xl transition-all duration-500">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3.5">
-        <div>
-          <span class="text-[11px] font-bold tracking-wider uppercase text-emerald-400">Step 1: 情绪条件重塑 (Emotion Conditioning)</span>
-          <h2 class="text-lg font-bold text-white tracking-wide">选择游戏情景氛围</h2>
-        </div>
-        <div id="current-mode-pill" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 w-fit">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-          <span>当前模式：1. Victory Joy 灵动欢快</span>
-        </div>
+    <label>🎭 选择情绪模式 (改变配器、速度、立体声延迟与打击乐)</label>
+    <div class="emotion-grid">
+      <div class="emotion-btn active" data-emo="joy">
+        <div class="emotion-title" style="color: var(--joy);">🎉 1. 胜利欢快 (Victory Joy)</div>
+        <div class="emotion-desc">1.35x 极速、微滑音方波 Lead、Q弹电鼓、NES三角贝斯、乒乓延迟</div>
       </div>
-
-      <!-- 4 Emotion Cards Grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <!-- Joy -->
-        <button data-emotion="joy" class="emotion-card active text-left p-4 rounded-xl border border-emerald-500 bg-emerald-950/40 hover:bg-emerald-900/40 transition-all duration-300 relative group overflow-hidden shadow-lg shadow-emerald-950/50">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold text-emerald-300 px-2 py-0.5 rounded bg-emerald-900/60 border border-emerald-600/40">速度 1.35x</span>
-            <i data-lucide="sparkles" class="w-5 h-5 text-emerald-400"></i>
-          </div>
-          <h3 class="font-bold text-white text-base">1. Victory Joy</h3>
-          <p class="text-xs text-slate-300 mt-1 leading-relaxed">任天堂 8-Bit 方波跳跃、起始微小滑音 (Scoop)、Pop水滴鼓、NES三角走底与乒乓短延迟。</p>
-        </button>
-
-        <!-- Boss -->
-        <button data-emotion="boss" class="emotion-card text-left p-4 rounded-xl border border-slate-800 bg-slate-900/50 hover:border-red-500/60 hover:bg-red-950/30 transition-all duration-300 relative group overflow-hidden">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold text-red-300 px-2 py-0.5 rounded bg-red-900/60 border border-red-600/40">速度 1.25x</span>
-            <i data-lucide="skull" class="w-5 h-5 text-red-400"></i>
-          </div>
-          <h3 class="font-bold text-white text-base">2. Boss Crisis</h3>
-          <p class="text-xs text-slate-300 mt-1 leading-relaxed">双通道立体声失谐锯齿波、tanh 饱和失真、强劲 808 重踩鼓与极速 16 分音符 Sub Bass 滚奏。</p>
-        </button>
-
-        <!-- Sad -->
-        <button data-emotion="sad" class="emotion-card text-left p-4 rounded-xl border border-slate-800 bg-slate-900/50 hover:border-blue-500/60 hover:bg-blue-950/30 transition-all duration-300 relative group overflow-hidden">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold text-blue-300 px-2 py-0.5 rounded bg-blue-900/60 border border-blue-600/40">速度 0.65x</span>
-            <i data-lucide="cloud-rain" class="w-5 h-5 text-blue-400"></i>
-          </div>
-          <h3 class="font-bold text-white text-base">3. Sad GameOver</h3>
-          <p class="text-xs text-slate-300 mt-1 leading-relaxed">降速孤寂慢板，双声道交错 90° 慢速微差颤音 (Stereo Vibrato)，长尾音泛音与空旷空间延迟。</p>
-        </button>
-
-        <!-- Peaceful -->
-        <button data-emotion="peaceful" class="emotion-card text-left p-4 rounded-xl border border-slate-800 bg-slate-900/50 hover:border-teal-500/60 hover:bg-teal-950/30 transition-all duration-300 relative group overflow-hidden">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold text-teal-300 px-2 py-0.5 rounded bg-teal-900/60 border border-teal-600/40">速度 0.72x</span>
-            <i data-lucide="sun-medium" class="w-5 h-5 text-teal-400"></i>
-          </div>
-          <h3 class="font-bold text-white text-base">4. Peaceful Camp</h3>
-          <p class="text-xs text-slate-300 mt-1 leading-relaxed">空灵八度立体声钟琴 (Ethereal Bell)、4次泛音左右声道自然发散与温暖深邃空间混响。</p>
-        </button>
+      <div class="emotion-btn" data-emo="boss">
+        <div class="emotion-title" style="color: var(--boss);">🔥 2. Boss 危机 (Boss Crisis)</div>
+        <div class="emotion-desc">1.25x 速度、双通道失谐超宽锯齿波、tanh饱和失真、808重底鼓伴奏</div>
+      </div>
+      <div class="emotion-btn" data-emo="sad">
+        <div class="emotion-title" style="color: var(--sad);">🥀 3. 失败悲伤 (Sad GameOver)</div>
+        <div class="emotion-desc">0.65x 慢板、左右耳90度慢速颤音(Stereo Vibrato)、空旷孤寂独奏混响</div>
+      </div>
+      <div class="emotion-btn" data-emo="peace">
+        <div class="emotion-title" style="color: var(--peace);">🍃 4. 营地宁静 (Peaceful Camp)</div>
+        <div class="emotion-desc">0.72x 舒缓、空灵立体声钟琴、4次泛音左右交叉扩散声场、漫长回音</div>
       </div>
     </div>
 
-    <!-- Step 2: Main Workspace (Melody Picker & Synthesizer Workspace) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-      <!-- Left Column: Melody Selector & MIDI Dropzone (4 cols) -->
-      <div class="lg:col-span-4 glass-panel rounded-2xl p-5 shadow-xl flex flex-col justify-between space-y-4">
-        <div>
-          <div class="flex items-center justify-between mb-3">
-            <div>
-              <span class="text-[11px] font-bold tracking-wider uppercase text-slate-400">Step 2: 选择主旋律 (Skyline Melody)</span>
-              <h3 class="text-base font-bold text-white mt-0.5">经典游戏曲目与上传</h3>
-            </div>
-            <span id="melody-notes-badge" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">0 音符</span>
-          </div>
-
-          <!-- Song Preset Radio List -->
-          <div class="space-y-2 mb-4" id="preset-list">
-            <!-- 1. Zelda Hyrule Courtyard (User's code reference) -->
-            <label class="preset-label flex items-center justify-between p-3 rounded-xl border border-emerald-500/60 bg-emerald-950/20 hover:border-emerald-400 cursor-pointer transition">
-              <div class="flex items-center gap-3">
-                <input type="radio" name="melody_preset" value="zelda_courtyard" checked class="text-emerald-500 focus:ring-emerald-500 h-4 w-4 bg-slate-800 border-slate-700">
-                <div>
-                  <div class="text-sm font-semibold text-white">塞尔达传说：海拉鲁庭院</div>
-                  <div class="text-[11px] text-slate-400">Ocarina of Time · 原脚本默认旋律</div>
-                </div>
-              </div>
-              <span class="text-[10px] text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">120 BPM</span>
-            </label>
-
-            <!-- 2. Super Mario Bros Overworld -->
-            <label class="preset-label flex items-center justify-between p-3 rounded-xl border border-slate-800 bg-slate-900/40 hover:border-slate-700 cursor-pointer transition">
-              <div class="flex items-center gap-3">
-                <input type="radio" name="melody_preset" value="mario_overworld" class="text-emerald-500 focus:ring-emerald-500 h-4 w-4 bg-slate-800 border-slate-700">
-                <div>
-                  <div class="text-sm font-semibold text-white">超级马里奥兄弟：地面主题</div>
-                  <div class="text-[11px] text-slate-400">Super Mario Bros Overworld</div>
-                </div>
-              </div>
-              <span class="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">180 BPM</span>
-            </label>
-
-            <!-- 3. Tetris Korobeiniki -->
-            <label class="preset-label flex items-center justify-between p-3 rounded-xl border border-slate-800 bg-slate-900/40 hover:border-slate-700 cursor-pointer transition">
-              <div class="flex items-center gap-3">
-                <input type="radio" name="melody_preset" value="tetris" class="text-emerald-500 focus:ring-emerald-500 h-4 w-4 bg-slate-800 border-slate-700">
-                <div>
-                  <div class="text-sm font-semibold text-white">俄罗斯方块：Korobeiniki</div>
-                  <div class="text-[11px] text-slate-400">Classic Game Boy Theme A</div>
-                </div>
-              </div>
-              <span class="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">144 BPM</span>
-            </label>
-
-            <!-- 4. Final Fantasy Victory Fanfare -->
-            <label class="preset-label flex items-center justify-between p-3 rounded-xl border border-slate-800 bg-slate-900/40 hover:border-slate-700 cursor-pointer transition">
-              <div class="flex items-center gap-3">
-                <input type="radio" name="melody_preset" value="ff_fanfare" class="text-emerald-500 focus:ring-emerald-500 h-4 w-4 bg-slate-800 border-slate-700">
-                <div>
-                  <div class="text-sm font-semibold text-white">最终幻想：胜利号角</div>
-                  <div class="text-[11px] text-slate-400">Final Fantasy Victory Fanfare</div>
-                </div>
-              </div>
-              <span class="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">132 BPM</span>
-            </label>
-          </div>
-
-          <!-- MIDI Drop / Upload Box -->
-          <div id="drop-zone" class="border-2 border-dashed border-slate-700 hover:border-emerald-500 rounded-xl p-4 text-center cursor-pointer transition-all duration-300 bg-slate-900/30 group">
-            <input type="file" id="midi-file-input" accept=".mid,.midi" class="hidden">
-            <div class="flex flex-col items-center justify-center space-y-2 pointer-events-none">
-              <div class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center group-hover:scale-110 transition duration-300 text-slate-400 group-hover:text-emerald-400">
-                <i data-lucide="upload-cloud" class="w-5 h-5"></i>
-              </div>
-              <div>
-                <p class="text-xs font-semibold text-slate-200">上传任意外部 .MID / .MIDI 文件</p>
-                <p class="text-[11px] text-slate-400">直接拖拽至此处，自动提取 Skyline 天际线旋律</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Audio Engine Metadata Pill -->
-        <div class="pt-3 border-t border-slate-800/80 text-[11px] text-slate-400 space-y-1">
-          <div class="flex justify-between">
-            <span>采样率 (Sample Rate):</span>
-            <span class="font-mono text-slate-300">22050 Hz (对齐 Python DSP)</span>
-          </div>
-          <div class="flex justify-between">
-            <span>声道架构:</span>
-            <span class="font-mono text-slate-300">2.0 双声道立体声相位扩展</span>
-          </div>
-          <div class="flex justify-between">
-            <span>自动循环长度:</span>
-            <span class="font-mono text-slate-300" id="duration-indicator">30.0 秒</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right Column: Visualizer, Piano Roll, Transport Controls (8 cols) -->
-      <div class="lg:col-span-8 space-y-4">
-
-        <!-- Visualizer & Piano Roll Stage -->
-        <div class="glass-panel rounded-2xl p-5 shadow-xl space-y-4">
-          
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
-              <span class="text-xs font-bold text-white tracking-wide uppercase">实时示波器 & 天际线钢琴卷帘 (Real-time Visualizer)</span>
-            </div>
-            <div class="text-xs font-mono text-slate-400 flex items-center gap-3">
-              <span id="time-display">00:00 / 00:30</span>
-              <span id="active-bpm-display" class="px-2 py-0.5 bg-slate-800 rounded text-slate-300 border border-slate-700">162.0 BPM (scaled)</span>
-            </div>
-          </div>
-
-          <!-- Stereo Oscilloscope Canvas -->
-          <div class="relative w-full h-32 bg-slate-950 rounded-xl overflow-hidden border border-slate-800/80 shadow-inner">
-            <canvas id="oscilloscope-canvas" class="w-full h-full block"></canvas>
-            <div class="absolute top-2 left-3 text-[10px] font-mono text-slate-500 select-none uppercase tracking-wider flex items-center gap-2">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-              L/R Stereo Phase Oscilloscope
-            </div>
-            <div id="playing-indicator" class="hidden absolute top-2 right-3 px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 animate-pulse">
-              DSP SYNTH ACTIVE
-            </div>
-          </div>
-
-          <!-- Piano Roll Skyline Canvas -->
-          <div class="relative w-full h-32 bg-slate-950/80 rounded-xl overflow-hidden border border-slate-800/80 shadow-inner">
-            <canvas id="pianoroll-canvas" class="w-full h-full block"></canvas>
-            <div class="absolute top-2 left-3 text-[10px] font-mono text-slate-500 select-none uppercase tracking-wider">
-              Extracted Skyline Pitch Events
-            </div>
-          </div>
-
-          <!-- Progress Seek Bar -->
-          <div class="space-y-1.5 pt-1">
-            <div class="relative flex items-center">
-              <input type="range" id="seek-slider" min="0" max="30" step="0.05" value="0" class="w-full cursor-pointer">
-            </div>
-          </div>
-
-          <!-- Transport Control Bar -->
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <!-- Left: Play/Pause/Stop -->
-            <div class="flex items-center gap-2">
-              <button id="btn-play-pause" class="flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-lg shadow-emerald-500/30 transition transform active:scale-95">
-                <i data-lucide="play" class="w-6 h-6 fill-current"></i>
-              </button>
-              <button id="btn-stop" class="flex items-center justify-center w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
-                <i data-lucide="square" class="w-4 h-4 fill-current"></i>
-              </button>
-              <button id="btn-loop-toggle" class="flex items-center gap-1.5 text-xs px-3.5 py-2.5 rounded-xl bg-slate-800/90 text-emerald-400 border border-emerald-500/40 hover:bg-slate-700 transition">
-                <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
-                <span id="loop-state-text">循环: 开</span>
-              </button>
-            </div>
-
-            <!-- Middle: Master Volume -->
-            <div class="flex items-center gap-2.5 bg-slate-900/80 px-3.5 py-2 rounded-xl border border-slate-800">
-              <i data-lucide="volume-2" class="w-4 h-4 text-slate-400"></i>
-              <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.85" class="w-24 sm:w-28">
-              <span id="volume-label" class="text-xs font-mono text-slate-400 w-8">85%</span>
-            </div>
-
-            <!-- Right: Duration Selector (15s or 30s) -->
-            <div class="flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-slate-800 text-xs">
-              <button data-duration="15" class="duration-pill px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition">15秒</button>
-              <button data-duration="30" class="duration-pill active px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold shadow transition">30秒循环</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- DSP Architecture Breakdown Info -->
-        <div class="glass-panel rounded-2xl p-4 text-xs text-slate-400 grid grid-cols-1 sm:grid-cols-3 gap-3 border border-slate-800/60">
-          <div class="flex items-start gap-2.5">
-            <div class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 mt-0.5">
-              <i data-lucide="cpu" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <span class="font-semibold text-slate-200 block">实时双通道 DSP 管道</span>
-              <span>主音色立体声微失谐展开、90° 正交低频震颤与独立混响节点。</span>
-            </div>
-          </div>
-          <div class="flex items-start gap-2.5">
-            <div class="p-1.5 rounded-lg bg-amber-500/10 text-amber-400 mt-0.5">
-              <i data-lucide="layers" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <span class="font-semibold text-slate-200 block">伴奏与动态鼓机</span>
-              <span>808 弹跳电鼓、金属高通 Hi-Hat 切片以及自适应下潜 Sub-Bass。</span>
-            </div>
-          </div>
-          <div class="flex items-start gap-2.5">
-            <div class="p-1.5 rounded-lg bg-sky-500/10 text-sky-400 mt-0.5">
-              <i data-lucide="share" class="w-4 h-4"></i>
-            </div>
-            <div>
-              <span class="font-semibold text-slate-200 block">零依赖前端渲染</span>
-              <span>所有声音纯靠数学公式现场计算，支持一键脱机打包下载 WAV。</span>
-            </div>
-          </div>
-        </div>
-
-      </div>
+    <div class="visualizer-container">
+      <canvas id="vizCanvas"></canvas>
     </div>
-  </main>
 
-  <!-- Notification Toast Modal -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 flex items-center gap-2 px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white shadow-2xl text-xs">
-    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
-    <span id="toast-text">已复制分享链接到剪贴板！</span>
+    <div class="controls">
+      <button class="btn" id="playBtn">▶ 播放当前情绪</button>
+      <button class="btn btn-secondary" id="stopBtn">⏹ 停止</button>
+      <button class="btn btn-secondary" id="exportBtn">💾 导出当前情绪立体声 WAV (16-Bit)</button>
+    </div>
+
+    <div class="status-bar">
+      <span id="trackInfo">状态: 准备就绪</span>
+      <span id="timeInfo">时长: 30.0s</span>
+    </div>
   </div>
+</div>
 
-  <script>
-    // ==========================================
-    // 1. BUILT-IN CLASSIC MELODY PRESETS (MIDI SKYLINE DATA)
-    // Structure: [start_sec, dur_sec, midi_pitch]
-    // ==========================================
-    const PRESETS = {
-      // The Legend of Zelda: Ocarina of Time - Hyrule Castle Courtyard (from user's Python script)
-      zelda_courtyard: {
-        title: "Zelda: Hyrule Castle Courtyard",
-        bpm: 120.0,
-        melody: [
-          // Bar 1
-          [0.00, 0.45, 60], // C4
-          [0.50, 0.45, 64], // E4
-          [1.00, 0.45, 67], // G4
-          [1.50, 0.45, 72], // C5
-          // Bar 2
-          [2.00, 0.90, 71], // B4
-          [3.00, 0.45, 67], // G4
-          [3.50, 0.45, 65], // F4
-          // Bar 3
-          [4.00, 0.45, 64], // E4
-          [4.50, 0.45, 67], // G4
-          [5.00, 0.45, 72], // C5
-          [5.50, 0.45, 76], // E5
-          // Bar 4
-          [6.00, 1.20, 74], // D5
-          [7.25, 0.40, 72], // C5
-          // Bar 5
-          [8.00, 0.45, 71], // B4
-          [8.50, 0.45, 72], // C5
-          [9.00, 0.45, 74], // D5
-          [9.50, 0.45, 71], // B4
-          // Bar 6
-          [10.0, 0.90, 67], // G4
-          [11.0, 0.45, 69], // A4
-          [11.5, 0.45, 71], // B4
-          // Bar 7
-          [12.0, 0.90, 72], // C5
-          [13.0, 0.45, 67], // G4
-          [13.5, 0.45, 64], // E4
-          // Bar 8
-          [14.0, 1.80, 60]  // C4
-        ]
-      },
+<script>
+const SR = 22050;
+let audioCtx = null;
+let currentBuffer = null;
+let sourceNode = null;
+let isPlaying = false;
+let startTime = 0;
+let parsedMelody = [];
+let baseBpm = 120.0;
+let currentEmotion = "joy";
 
-      // Super Mario Bros Overworld Main Theme
-      mario_overworld: {
-        title: "Super Mario Bros: Overworld",
-        bpm: 180.0,
-        melody: [
-          [0.00, 0.15, 76], [0.20, 0.15, 76], [0.50, 0.15, 76],
-          [0.80, 0.15, 72], [1.00, 0.20, 76], [1.35, 0.35, 79],
-          [2.00, 0.45, 67], 
-          [2.70, 0.30, 72], [3.20, 0.30, 67], [3.70, 0.30, 64],
-          [4.20, 0.25, 69], [4.60, 0.25, 71], [5.00, 0.25, 70],
-          [5.35, 0.30, 69], [5.80, 0.30, 67], [6.20, 0.25, 76],
-          [6.60, 0.25, 79], [7.00, 0.35, 81], [7.50, 0.25, 77],
-          [7.85, 0.25, 79], [8.30, 0.40, 76], [8.85, 0.25, 72],
-          [9.20, 0.25, 74], [9.55, 0.35, 71]
-        ]
-      },
+const trackSelect = document.getElementById("trackSelect");
+const playBtn = document.getElementById("playBtn");
+const stopBtn = document.getElementById("stopBtn");
+const exportBtn = document.getElementById("exportBtn");
+const trackInfo = document.getElementById("trackInfo");
+const timeInfo = document.getElementById("timeInfo");
+const vizCanvas = document.getElementById("vizCanvas");
+const ctx2d = vizCanvas.getContext("2d");
 
-      // Tetris (Korobeiniki)
-      tetris: {
-        title: "Tetris (Korobeiniki)",
-        bpm: 144.0,
-        melody: [
-          [0.00, 0.40, 76], [0.42, 0.20, 71], [0.63, 0.20, 72], [0.84, 0.40, 74],
-          [1.26, 0.20, 72], [1.47, 0.20, 71], [1.68, 0.40, 69], [2.10, 0.20, 69],
-          [2.31, 0.20, 72], [2.52, 0.40, 76], [2.94, 0.20, 74], [3.15, 0.20, 72],
-          [3.36, 0.60, 71], [4.00, 0.20, 72], [4.21, 0.40, 74], [4.63, 0.40, 76],
-          [5.05, 0.40, 72], [5.47, 0.40, 69], [5.89, 0.60, 69]
-        ]
-      },
+function midiToFreq(p) {
+  return p > 0 ? 440.0 * Math.pow(2.0, (p - 69.0) / 12.0) : 0.0;
+}
 
-      // Final Fantasy - Victory Fanfare
-      ff_fanfare: {
-        title: "Final Fantasy: Victory Fanfare",
-        bpm: 132.0,
-        melody: [
-          [0.00, 0.15, 60], [0.17, 0.15, 60], [0.34, 0.15, 60],
-          [0.55, 0.50, 60], [1.10, 0.50, 56], [1.65, 0.50, 58],
-          [2.20, 0.40, 60], [2.70, 0.20, 58], [2.95, 1.20, 60],
-          [4.30, 0.15, 67], [4.50, 0.15, 67], [4.70, 0.15, 67],
-          [4.95, 0.55, 67], [5.60, 0.55, 63], [6.25, 0.55, 65],
-          [6.90, 0.50, 67], [7.50, 0.25, 65], [7.85, 1.30, 67]
-        ]
+// 情绪切换
+document.querySelectorAll(".emotion-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".emotion-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentEmotion = btn.getAttribute("data-emo");
+    if (parsedMelody.length > 0) {
+      renderCurrentEmotion();
+      if (isPlaying) {
+        stopAudio();
+        playAudio();
       }
-    };
-
-    // ==========================================
-    // 2. EMOTION DSP CONFIGURATIONS
-    // Matches the exact Python code t_scale & design
-    // ==========================================
-    const EMOTION_CONFIG = {
-      joy: {
-        name: "1. Victory Joy 灵动欢快",
-        t_scale: 1.35,
-        themeClass: "glow-joy",
-        color: "#10b981",
-        accent: "#fbbf24",
-        badgeBg: "bg-emerald-500/15",
-        badgeText: "text-emerald-300",
-        badgeBorder: "border-emerald-500/30"
-      },
-      boss: {
-        name: "2. Boss Crisis 绝境危机",
-        t_scale: 1.25,
-        themeClass: "glow-boss",
-        color: "#ef4444",
-        accent: "#f97316",
-        badgeBg: "bg-red-500/15",
-        badgeText: "text-red-300",
-        badgeBorder: "border-red-500/30"
-      },
-      sad: {
-        name: "3. Sad GameOver 忧伤终局",
-        t_scale: 0.65,
-        themeClass: "glow-sad",
-        color: "#3b82f6",
-        accent: "#818cf8",
-        badgeBg: "bg-blue-500/15",
-        badgeText: "text-blue-300",
-        badgeBorder: "border-blue-500/30"
-      },
-      peaceful: {
-        name: "4. Peaceful Camp 空灵营地",
-        t_scale: 0.72,
-        themeClass: "glow-peaceful",
-        color: "#14b8a6",
-        accent: "#f59e0b",
-        badgeBg: "bg-teal-500/15",
-        badgeText: "text-teal-300",
-        badgeBorder: "border-teal-500/30"
-      }
-    };
-
-    // ==========================================
-    // 3. APPLICATION STATE
-    // ==========================================
-    let state = {
-      currentEmotion: "joy",
-      currentPresetKey: "zelda_courtyard",
-      melodyEvents: JSON.parse(JSON.stringify(PRESETS.zelda_courtyard.melody)),
-      originalBpm: PRESETS.zelda_courtyard.bpm,
-      targetDuration: 30.0,
-      isPlaying: false,
-      isLooping: true,
-      volume: 0.85,
-      currentTime: 0.0,
-      audioCtx: null,
-      analyserL: null,
-      analyserR: null,
-      activeAudioSource: null,
-      currentAudioBuffer: null,
-      startTimeOffset: 0,
-      playbackStartAudioCtxTime: 0
-    };
-
-    // Utility: MIDI pitch to Frequency (Hz)
-    function midiToFreq(p) {
-      return p > 0 ? 440.0 * Math.pow(2.0, (p - 69.0) / 12.0) : 0.0;
     }
+  });
+});
 
-    // ==========================================
-    // 4. CLIENT-SIDE DSP RENDERER (Stereo 22050Hz Float32)
-    // Direct 1-to-1 port of user's Python NumPy script
-    // ==========================================
-    function loopMelodyToDuration(melodyEvents, targetSec, tScale) {
-      if (!melodyEvents || melodyEvents.length === 0) return [];
-      const cycleRawEnd = melodyEvents[melodyEvents.length - 1][0] + melodyEvents[melodyEvents.length - 1][1];
-      const cycleSec = cycleRawEnd / tScale;
-      const looped = [];
-      let loopOffsetSec = 0.0;
+// 天际线旋律提取
+function extractSkylineFromMidi(midi) {
+  let bpm = 120.0;
+  if (midi.header.tempos && midi.header.tempos.length > 0) {
+    bpm = midi.header.tempos[0].bpm;
+  }
+  let rawNotes = [];
+  midi.tracks.forEach(track => {
+    track.notes.forEach(note => {
+      rawNotes.push({
+        time: note.time,
+        duration: note.duration,
+        midi: note.midi
+      });
+    });
+  });
 
-      while (loopOffsetSec < targetSec) {
-        for (let i = 0; i < melodyEvents.length; i++) {
-          const [start, dur, p] = melodyEvents[i];
-          const scaledStart = (start / tScale) + loopOffsetSec;
-          const scaledDur = dur / tScale;
+  rawNotes.sort((a, b) => a.time - b.time);
 
-          if (scaledStart >= targetSec) break;
-          const actualDur = Math.min(scaledDur, targetSec - scaledStart);
-          looped.push([scaledStart * tScale, actualDur * tScale, p]);
+  // 天际线剪裁处理
+  let skyline = [];
+  for (let n of rawNotes) {
+    if (skyline.length > 0) {
+      let prev = skyline[skyline.length - 1];
+      if (n.time < prev.time + prev.duration) {
+        prev.duration = Math.max(0.05, n.time - prev.time);
+      }
+    }
+    skyline.push({
+      time: n.time,
+      duration: n.duration,
+      midi: n.midi
+    });
+  }
+  return { skyline, bpm };
+}
+
+// 循环平铺旋律
+function loopMelody(melody, targetSec, tScale) {
+  if (!melody.length) return [];
+  let cycleRawEnd = melody[melody.length - 1].time + melody[melody.length - 1].duration;
+  let cycleSec = cycleRawEnd / tScale;
+  let looped = [];
+  let loopOffset = 0.0;
+  while (loopOffset < targetSec) {
+    for (let e of melody) {
+      let scaledStart = (e.time / tScale) + loopOffset;
+      let scaledDur = e.duration / tScale;
+      if (scaledStart >= targetSec) break;
+      let actualDur = Math.min(scaledDur, targetSec - scaledStart);
+      looped.push({
+        startSec: scaledStart,
+        durSec: actualDur,
+        midi: e.midi
+      });
+    }
+    loopOffset += cycleSec;
+  }
+  return looped;
+}
+
+// 8-bit Pop Kick
+function synthPopKick() {
+  const dur = 0.08;
+  const len = Math.floor(SR * dur);
+  const out = new Float32Array(len);
+  let phase = 0;
+  for (let i = 0; i < len; i++) {
+    let t = i / SR;
+    let freq = 280.0 * Math.exp(-t * 45.0) + 60.0;
+    phase += (2 * Math.PI * freq) / SR;
+    let env = Math.exp(-t * 35.0);
+    out[i] = Math.sin(phase) * env * 0.60;
+  }
+  return out;
+}
+
+// Cute Hi-Hat
+function synthCuteHihat() {
+  const dur = 0.035;
+  const len = Math.floor(SR * dur);
+  const out = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    let t = i / SR;
+    let metal = Math.sin(2 * Math.PI * 7500.0 * t) * (Math.random() - 0.5);
+    let env = Math.exp(-t * 90.0);
+    out[i] = metal * env * 0.40;
+  }
+  return out;
+}
+
+// 808 Electro Kick
+function synthElectroKick() {
+  const dur = 0.14;
+  const len = Math.floor(SR * dur);
+  const out = new Float32Array(len);
+  let phase = 0;
+  for (let i = 0; i < len; i++) {
+    let t = i / SR;
+    let freq = 160.0 * Math.exp(-t * 30.0) + 45.0;
+    phase += (2 * Math.PI * freq) / SR;
+    let env = Math.exp(-t * 24.0);
+    out[i] = Math.sin(phase) * env * 0.75;
+  }
+  return out;
+}
+
+// 合成 4 大情绪 DSP 引擎
+function renderEmotionAudio(events, emotion, targetSec, tScale, scaledBpm) {
+  const totalSamples = Math.floor(SR * (targetSec + 1.5));
+  const left = new Float32Array(totalSamples);
+  const right = new Float32Array(totalSamples);
+
+  if (emotion === "joy") {
+    const kick = synthPopKick();
+    const hihat = synthCuteHihat();
+    let prevEnd = 0.0;
+
+    // 伴奏与 Lead
+    events.forEach((e, i) => {
+      let idx = Math.floor(e.startSec * SR);
+      if (idx >= totalSamples) return;
+
+      // Pop Kick
+      if (e.startSec - prevEnd > 0.08 || e.durSec >= 0.28) {
+        for (let k = 0; k < kick.length && idx + k < totalSamples; k++) {
+          left[idx + k] += kick[k];
+          right[idx + k] += kick[k];
         }
-        loopOffsetSec += cycleSec;
-        if (cycleSec <= 0.01) break; // guard
       }
-      return looped;
-    }
 
-    // --- Joy Percussion & Lead ---
-    function synthCuteHihat(sr) {
-      const dur = 0.035;
-      const soundLen = Math.floor(sr * dur);
-      const out = new Float32Array(soundLen);
-      for (let i = 0; i < soundLen; i++) {
-        const t = i / sr;
-        const metal = Math.sin(2 * Math.PI * 7500.0 * t) * (Math.random() - 0.5);
-        const env = Math.exp(-t * 90.0);
-        out[i] = metal * env * 0.40;
-      }
-      return out;
-    }
+      // Mario Pluck Lead (Square wave with pitch scoop)
+      let playDur = Math.min(e.durSec * 0.82, 0.22);
+      let sLen = Math.floor(SR * playDur);
+      let freq = midiToFreq(e.midi);
+      let scoopLen = Math.min(Math.floor(SR * 0.015), sLen);
+      let pL = 0, pR = 0;
 
-    function synthPopKick(sr) {
-      const dur = 0.08;
-      const soundLen = Math.floor(sr * dur);
-      const out = new Float32Array(soundLen);
-      let phase = 0;
-      for (let i = 0; i < soundLen; i++) {
-        const t = i / sr;
-        const freq = 280.0 * Math.exp(-t * 45.0) + 60.0;
-        phase += 2 * Math.PI * freq / sr;
-        const env = Math.exp(-t * 35.0);
-        out[i] = Math.sin(phase) * env * 0.60;
-      }
-      return out;
-    }
-
-    function synthMarioPluckLeadStereo(pitch, duration, sr) {
-      const playDur = Math.min(duration * 0.82, 0.22);
-      const soundLen = Math.floor(sr * playDur);
-      const totalLen = Math.floor(sr * duration);
-      const freq = midiToFreq(pitch);
-
-      const outL = new Float32Array(totalLen);
-      const outR = new Float32Array(totalLen);
-
-      const scoopLen = Math.min(Math.floor(sr * 0.015), soundLen);
-      let phaseL = 0;
-      let phaseR = 0;
-
-      for (let i = 0; i < soundLen; i++) {
-        const t = i / sr;
+      for (let s = 0; s < sLen && idx + s < totalSamples; s++) {
+        let t = s / SR;
         let curFreq = freq;
-        if (scoopLen > 0 && i < scoopLen) {
-          const ratio = 0.85 + (1.0 - 0.85) * (i / scoopLen);
-          curFreq *= ratio;
+        if (s < scoopLen) {
+          curFreq *= (0.85 + 0.15 * (s / scoopLen));
         }
-
-        phaseL += 2 * Math.PI * curFreq / sr;
-        phaseR += 2 * Math.PI * (curFreq * 1.0025) / sr;
-
-        const sigL = Math.sin(phaseL) + 0.30 * Math.sin(3 * phaseL) + 0.12 * Math.sin(5 * phaseL);
-        const sigR = Math.sin(phaseR) + 0.30 * Math.sin(3 * phaseR) + 0.12 * Math.sin(5 * phaseR);
-        const env = Math.exp(-t * 14.0);
-
-        outL[i] = sigL * env * 0.35;
-        outR[i] = sigR * env * 0.35;
+        pL += (2 * Math.PI * curFreq) / SR;
+        pR += (2 * Math.PI * (curFreq * 1.0025)) / SR;
+        let env = Math.exp(-t * 14.0) * 0.35;
+        let sigL = (Math.sin(pL) + 0.30 * Math.sin(3 * pL) + 0.12 * Math.sin(5 * pL)) * env;
+        let sigR = (Math.sin(pR) + 0.30 * Math.sin(3 * pR) + 0.12 * Math.sin(5 * pR)) * env;
+        left[idx + s] += sigL;
+        right[idx + s] += sigR;
       }
-      return [outL, outR];
-    }
 
-    function synthWalkingTriangleBass(pitch, duration, sr) {
-      const bassPitch = Math.max(36, pitch - 12);
-      const freq = midiToFreq(bassPitch);
-      const soundLen = Math.floor(sr * Math.min(duration * 0.70, 0.16));
-      const out = new Float32Array(soundLen);
-      for (let i = 0; i < soundLen; i++) {
-        const t = i / sr;
-        const sig = Math.sin(2 * Math.PI * freq * t) - (1.0 / 9.0) * Math.sin(6 * Math.PI * freq * t);
-        const env = Math.exp(-t * 20.0);
-        out[i] = sig * env * 0.45;
+      // Hi-Hat
+      let midIdx = idx + Math.floor(e.durSec * 0.5 * SR);
+      if (midIdx < totalSamples) {
+        let ch = i % 2;
+        for (let h = 0; h < hihat.length && midIdx + h < totalSamples; h++) {
+          if (ch === 0) left[midIdx + h] += hihat[h] * 0.55;
+          else right[midIdx + h] += hihat[h] * 0.55;
+        }
       }
-      return out;
-    }
+      prevEnd = e.startSec + e.durSec;
+    });
 
-    // --- Boss Percussion, Bass & Lead ---
-    function synthElectroKick(sr) {
-      const dur = 0.14;
-      const soundLen = Math.floor(sr * dur);
-      const out = new Float32Array(soundLen);
-      let phase = 0;
-      for (let i = 0; i < soundLen; i++) {
-        const t = i / sr;
-        const freq = 160.0 * Math.exp(-t * 30.0) + 45.0;
-        phase += 2 * Math.PI * freq / sr;
-        const env = Math.exp(-t * 24.0);
-        out[i] = Math.sin(phase) * env * 0.75;
+    // 乒乓延迟
+    let dSamples = Math.floor(SR * (30.0 / scaledBpm));
+    if (totalSamples > dSamples) {
+      for (let i = dSamples; i < totalSamples; i++) {
+        left[i] += right[i - dSamples] * 0.16;
+        right[i] += left[i - dSamples] * 0.16;
       }
-      return out;
     }
+  } else if (emotion === "boss") {
+    // 808 Kick & Cyber Saw Lead
+    const kick = synthElectroKick();
+    let prevEnd = 0.0;
+    events.forEach(e => {
+      let idx = Math.floor(e.startSec * SR);
+      if (idx >= totalSamples) return;
+      if (e.startSec - prevEnd > 0.15 || e.durSec >= 0.4) {
+        for (let k = 0; k < kick.length && idx + k < totalSamples; k++) {
+          left[idx + k] += kick[k] * 0.85;
+          right[idx + k] += kick[k] * 0.85;
+        }
+      }
+      let sLen = Math.floor(SR * e.durSec * 0.85);
+      let freq = midiToFreq(e.midi);
+      let detune = 1.0035;
+      let attack = Math.min(Math.floor(SR * 0.008), Math.floor(sLen / 4));
 
-    function synthCyberSawLeadStereo(pitch, duration, sr) {
-      const soundLen = Math.floor(sr * duration * 0.85);
-      const totalLen = Math.floor(sr * duration);
-      const freq = midiToFreq(pitch);
-      const detune = 1.0035;
-
-      const outL = new Float32Array(totalLen);
-      const outR = new Float32Array(totalLen);
-
-      const attack = Math.min(Math.floor(sr * 0.008), Math.floor(soundLen / 4));
-      const decayCoeff = 3.5 / Math.max(duration, 0.2);
-
-      for (let i = 0; i < soundLen; i++) {
-        const t = i / sr;
+      for (let s = 0; s < sLen && idx + s < totalSamples; s++) {
+        let t = s / SR;
         let sigL = Math.sin(2 * Math.PI * freq * t) + 0.45 * Math.sin(2 * Math.PI * 2 * freq * t);
         let sigR = Math.sin(2 * Math.PI * (freq * detune) * t) + 0.45 * Math.sin(2 * Math.PI * 2 * (freq * detune) * t);
-
         sigL = Math.tanh(sigL * 1.3) * 0.45;
         sigR = Math.tanh(sigR * 1.3) * 0.45;
-
-        let env = Math.exp(-t * decayCoeff);
-        if (attack > 0 && i < attack) {
-          env *= (i / attack);
-        }
-
-        outL[i] = sigL * env;
-        outR[i] = sigR * env;
+        let env = Math.exp(-t * (3.5 / Math.max(e.durSec, 0.2)));
+        if (s < attack && attack > 0) env *= (s / attack);
+        left[idx + s] += sigL * env;
+        right[idx + s] += sigR * env;
       }
-      return [outL, outR];
-    }
+      prevEnd = e.startSec + e.durSec;
+    });
+  } else if (emotion === "sad") {
+    // 左右耳 90 度慢速微差颤音
+    events.forEach(e => {
+      let idx = Math.floor(e.startSec * SR);
+      let numSamples = Math.floor(SR * e.durSec);
+      let freq = midiToFreq(e.midi);
+      let fade = Math.min(Math.floor(SR * 0.03), Math.floor(numSamples / 4));
+      let pL = 0, pR = 0;
 
-    // --- Sad Solo ---
-    function synthSadSoloStereo(pitch, duration, sr) {
-      const numSamples = Math.floor(sr * duration);
-      const freq = midiToFreq(pitch);
-      const outL = new Float32Array(numSamples);
-      const outR = new Float32Array(numSamples);
+      for (let s = 0; s < numSamples && idx + s < totalSamples; s++) {
+        let t = s / SR;
+        let vib = 0.004 * Math.min(1.0, Math.max(0.0, (t - 0.2) / Math.max(1e-4, e.durSec)));
+        let curFL = freq * (1.0 + vib * Math.sin(2 * Math.PI * 5.0 * t));
+        let curFR = freq * (1.0 + vib * Math.sin(2 * Math.PI * 5.0 * t + Math.PI / 2));
+        pL += (2 * Math.PI * curFL) / SR;
+        pR += (2 * Math.PI * curFR) / SR;
 
-      const fade = Math.min(Math.floor(sr * 0.03), Math.floor(numSamples / 4));
-      let phaseL = 0;
-      let phaseR = 0;
-
-      for (let i = 0; i < numSamples; i++) {
-        const t = i / sr;
-        const vibratoL = 0.004 * Math.max(0, Math.min(1, (t - 0.2) / Math.max(1e-4, duration)));
-        
-        const instFreqL = freq * (1.0 + vibratoL * Math.sin(2 * Math.PI * 5.0 * t));
-        const instFreqR = freq * (1.0 + vibratoL * Math.sin(2 * Math.PI * 5.0 * t + Math.PI / 2));
-
-        phaseL += 2 * Math.PI * instFreqL / sr;
-        phaseR += 2 * Math.PI * instFreqR / sr;
-
-        const sigL = Math.sin(phaseL) + 0.20 * Math.sin(2 * phaseL);
-        const sigR = Math.sin(phaseR) + 0.20 * Math.sin(2 * phaseR);
+        let sigL = (Math.sin(pL) + 0.20 * Math.sin(2 * pL)) * 0.32;
+        let sigR = (Math.sin(pR) + 0.20 * Math.sin(2 * pR)) * 0.32;
 
         let env = 1.0;
-        if (fade > 0) {
-          if (i < fade) env = i / fade;
-          else if (i > numSamples - fade) env = (numSamples - i) / fade;
-        }
+        if (s < fade && fade > 0) env = s / fade;
+        else if (s > numSamples - fade && fade > 0) env = (numSamples - s) / fade;
 
-        outL[i] = sigL * env * 0.32;
-        outR[i] = sigR * env * 0.32;
+        left[idx + s] += sigL * env;
+        right[idx + s] += sigR * env;
       }
-      return [outL, outR];
-    }
-
-    // --- Peaceful Bell ---
-    function synthEtherealBellStereo(pitch, duration, sr) {
-      const numSamples = Math.floor(sr * duration);
-      const freq = midiToFreq(pitch);
-      const outL = new Float32Array(numSamples);
-      const outR = new Float32Array(numSamples);
-
-      for (let i = 0; i < numSamples; i++) {
-        const t = i / sr;
-        const sigL = Math.sin(2 * Math.PI * freq * t) + 0.12 * Math.sin(2 * Math.PI * 4 * freq * t);
-        const sigR = Math.sin(2 * Math.PI * (freq * 1.001) * t) + 0.22 * Math.sin(2 * Math.PI * 4 * freq * t);
-        const env = Math.exp(-t * 2.8);
-
-        outL[i] = sigL * env * 0.35;
-        outR[i] = sigR * env * 0.35;
-      }
-      return [outL, outR];
-    }
-
-    // --- Stereo Spatial Effects ---
-    function applyStereoPingPongDelay(audioL, audioR, sr, delaySec = 0.20, decay = 0.32) {
-      const delaySamples = Math.floor(sr * delaySec);
-      const totalLen = audioL.length;
-      if (totalLen <= delaySamples) return;
-
-      for (let i = delaySamples; i < totalLen; i++) {
-        audioL[i] += audioR[i - delaySamples] * decay;
-        audioR[i] += audioL[i - delaySamples] * decay;
-      }
-    }
-
-    function applyStereoReverbDelay(audioL, audioR, sr, delaySec = 0.25, decay = 0.35) {
-      const dL = Math.floor(sr * delaySec);
-      const dR = Math.floor(sr * (delaySec * 1.18));
-      const totalLen = audioL.length;
-
-      if (totalLen > dL) {
-        for (let i = dL; i < totalLen; i++) {
-          audioL[i] += audioL[i - dL] * decay;
-        }
-      }
-      if (totalLen > dR) {
-        for (let i = dR; i < totalLen; i++) {
-          audioR[i] += audioR[i - dR] * decay;
-        }
-      }
-    }
-
-    // ==========================================
-    // 5. MASTER RENDER PIPELINE (Returns AudioBuffer)
-    // ==========================================
-    function renderEmotionAudio(emotionKey, melodyEvents, originalBpm, targetDuration, audioCtx) {
-      const sr = 22050; // exact Python sample rate
-      const config = EMOTION_CONFIG[emotionKey];
-      const tScale = config.t_scale;
-      const bpmScaled = originalBpm * tScale;
-      const loopedEvents = loopMelodyToDuration(melodyEvents, targetDuration, tScale);
-
-      let extraTail = 0.5;
-      if (emotionKey === 'boss') extraTail = 0.8;
-      if (emotionKey === 'sad') extraTail = 1.2;
-      if (emotionKey === 'peaceful') extraTail = 2.0;
-
-      const totalSamples = Math.floor(sr * (targetDuration + extraTail));
-      const leftChannel = new Float32Array(totalSamples);
-      const rightChannel = new Float32Array(totalSamples);
-
-      if (emotionKey === 'joy') {
-        // Joy Accompaniment: Pop Kick + Walking Triangle Bass + Hi-hat
-        const kick = synthPopKick(sr);
-        const hihat = synthCuteHihat(sr);
-        let prevEndSec = 0.0;
-
-        for (let i = 0; i < loopedEvents.length; i++) {
-          const [start, dur, p] = loopedEvents[i];
-          const curSec = start / tScale;
-          const scaledDur = dur / tScale;
-          const idx = Math.floor(curSec * sr);
-          if (idx >= totalSamples) break;
-
-          // 1. Pop Kick
-          if (curSec - prevEndSec > 0.08 || scaledDur >= 0.28) {
-            const kLen = Math.min(kick.length, totalSamples - idx);
-            for (let k = 0; k < kLen; k++) {
-              leftChannel[idx + k] += kick[k];
-              rightChannel[idx + k] += kick[k];
-            }
-          }
-
-          // 2. Triangle Bass
-          const bass = synthWalkingTriangleBass(p, scaledDur, sr);
-          const bLen = Math.min(bass.length, totalSamples - idx);
-          for (let b = 0; b < bLen; b++) {
-            leftChannel[idx + b] += bass[b] * 0.65;
-            rightChannel[idx + b] += bass[b] * 0.65;
-          }
-
-          // 3. Cute Hi-hat bounce
-          const midIdx = idx + Math.floor(scaledDur * 0.5 * sr);
-          const hLen = Math.min(hihat.length, totalSamples - midIdx);
-          if (midIdx < totalSamples && hLen > 0) {
-            const isLeft = (i % 2 === 0);
-            for (let h = 0; h < hLen; h++) {
-              if (isLeft) leftChannel[midIdx + h] += hihat[h] * 0.55;
-              else rightChannel[midIdx + h] += hihat[h] * 0.55;
-            }
-          }
-
-          prevEndSec = curSec + scaledDur;
-        }
-
-        // Mario Pluck Leads
-        for (let i = 0; i < loopedEvents.length; i++) {
-          const [start, dur, p] = loopedEvents[i];
-          const idx = Math.floor((start / tScale) * sr);
-          const [leadL, leadR] = synthMarioPluckLeadStereo(p, dur / tScale, sr);
-          const vLen = Math.min(leadL.length, totalSamples - idx);
-          for (let v = 0; v < vLen; v++) {
-            leftChannel[idx + v] += leadL[v];
-            rightChannel[idx + v] += leadR[v];
-          }
-        }
-
-        const beatSec = 60.0 / bpmScaled;
-        applyStereoPingPongDelay(leftChannel, rightChannel, sr, beatSec * 0.5, 0.16);
-
-      } else if (emotionKey === 'boss') {
-        // Driving Cyber Bassline
-        const stepSec = 30.0 / bpmScaled;
-        const numSteps = Math.floor((totalSamples / sr) / stepSec);
-        const timePoints = loopedEvents.map(e => e[0] / tScale);
-        const pitches = loopedEvents.map(e => e[2]);
-
-        const stepLen = Math.floor(sr * stepSec * 0.75);
-        for (let step = 0; step < numSteps; step++) {
-          const curT = step * stepSec;
-          let refPitch = 48;
-          for (let pIdx = timePoints.length - 1; pIdx >= 0; pIdx--) {
-            if (timePoints[pIdx] <= curT) {
-              refPitch = pitches[pIdx];
-              break;
-            }
-          }
-          const bassPitch = Math.max(33, refPitch - 24);
-          const freq = midiToFreq(bassPitch);
-
-          const startIdx = Math.floor(curT * sr);
-          const endIdx = Math.min(startIdx + stepLen, totalSamples);
-          const validLen = endIdx - startIdx;
-
-          for (let s = 0; s < validLen; s++) {
-            const tStep = s / sr;
-            const envStep = Math.exp(-tStep * 14.0);
-            let subSig = (Math.sin(2 * Math.PI * freq * tStep) + 0.3 * Math.sin(4 * Math.PI * freq * tStep)) * envStep;
-            subSig = Math.tanh(subSig * 1.2) * 0.35 * 0.75;
-            leftChannel[startIdx + s] += subSig;
-            rightChannel[startIdx + s] += subSig;
-          }
-        }
-
-        // Electro Kick
-        const kick = synthElectroKick(sr);
-        let prevEnd = 0.0;
-        for (let i = 0; i < loopedEvents.length; i++) {
-          const [start, dur, p] = loopedEvents[i];
-          const curSec = start / tScale;
-          const scaledDur = dur / tScale;
-          const idx = Math.floor(curSec * sr);
-          if ((curSec - prevEnd) > 0.15 || scaledDur >= 0.4) {
-            const kLen = Math.min(kick.length, totalSamples - idx);
-            for (let k = 0; k < kLen; k++) {
-              leftChannel[idx + k] += kick[k] * 0.85;
-              rightChannel[idx + k] += kick[k] * 0.85;
-            }
-          }
-          prevEnd = curSec + scaledDur;
-        }
-
-        // Cyber Saw Lead
-        for (let i = 0; i < loopedEvents.length; i++) {
-          const [start, dur, p] = loopedEvents[i];
-          const idx = Math.floor((start / tScale) * sr);
-          const [sawL, sawR] = synthCyberSawLeadStereo(p, dur / tScale, sr);
-          const vLen = Math.min(sawL.length, totalSamples - idx);
-          for (let v = 0; v < vLen; v++) {
-            leftChannel[idx + v] += sawL[v];
-            rightChannel[idx + v] += sawR[v];
-          }
-        }
-
-        applyStereoReverbDelay(leftChannel, rightChannel, sr, 0.18, 0.20);
-
-      } else if (emotionKey === 'sad') {
-        // Sad Solo Stereo
-        for (let i = 0; i < loopedEvents.length; i++) {
-          const [start, dur, p] = loopedEvents[i];
-          const idx = Math.floor((start / tScale) * sr);
-          const [soloL, soloR] = synthSadSoloStereo(p, dur / tScale, sr);
-          const vLen = Math.min(soloL.length, totalSamples - idx);
-          for (let v = 0; v < vLen; v++) {
-            leftChannel[idx + v] += soloL[v];
-            rightChannel[idx + v] += soloR[v];
-          }
-        }
-        applyStereoReverbDelay(leftChannel, rightChannel, sr, 0.28, 0.25);
-
-      } else if (emotionKey === 'peaceful') {
-        // Ethereal Bell Stereo
-        for (let i = 0; i < loopedEvents.length; i++) {
-          const [start, dur, p] = loopedEvents[i];
-          const idx = Math.floor((start / tScale) * sr);
-          const [bellL, bellR] = synthEtherealBellStereo(p, (dur / tScale) * 1.5, sr);
-          const vLen = Math.min(bellL.length, totalSamples - idx);
-          for (let v = 0; v < vLen; v++) {
-            leftChannel[idx + v] += bellL[v];
-            rightChannel[idx + v] += bellR[v];
-          }
-        }
-        applyStereoReverbDelay(leftChannel, rightChannel, sr, 0.32, 0.42);
-      }
-
-      // Normalization check matching python logic
-      let maxVal = 0.0;
-      for (let i = 0; i < totalSamples; i++) {
-        const absL = Math.abs(leftChannel[i]);
-        const absR = Math.abs(rightChannel[i]);
-        if (absL > maxVal) maxVal = absL;
-        if (absR > maxVal) maxVal = absR;
-      }
-      if (maxVal > 1e-4) {
-        const normFactor = 0.85 / maxVal;
-        for (let i = 0; i < totalSamples; i++) {
-          leftChannel[i] *= normFactor;
-          rightChannel[i] *= normFactor;
-        }
-      }
-
-      // Convert to Web Audio Buffer
-      const audioBuffer = audioCtx.createBuffer(2, totalSamples, sr);
-      audioBuffer.copyToChannel(leftChannel, 0);
-      audioBuffer.copyToChannel(rightChannel, 1);
-
-      return {
-        audioBuffer,
-        leftChannel,
-        rightChannel,
-        sampleRate: sr,
-        totalDuration: totalSamples / sr,
-        scaledBpm: bpmScaled
-      };
-    }
-
-    // ==========================================
-    // 6. 16-BIT STEREO WAV EXPORTER (Exact Python wave module match)
-    // ==========================================
-    function exportWavFile(leftChannel, rightChannel, sampleRate, filename) {
-      const numChannels = 2;
-      const bitsPerSample = 16;
-      const bytesPerSample = bitsPerSample / 8;
-      const totalSamples = leftChannel.length;
-      const blockAlign = numChannels * bytesPerSample;
-      const byteRate = sampleRate * blockAlign;
-      const dataSize = totalSamples * blockAlign;
-      const buffer = new ArrayBuffer(44 + dataSize);
-      const view = new DataView(buffer);
-
-      function writeString(offset, string) {
-        for (let i = 0; i < string.length; i++) {
-          view.setUint8(offset + i, string.charCodeAt(i));
-        }
-      }
-
-      /* RIFF identifier */
-      writeString(0, 'RIFF');
-      /* RIFF chunk length */
-      view.setUint32(4, 36 + dataSize, true);
-      /* RIFF type */
-      writeString(8, 'WAVE');
-      /* format chunk identifier */
-      writeString(12, 'fmt ');
-      /* format chunk length */
-      view.setUint32(16, 16, true);
-      /* sample format (raw PCM = 1) */
-      view.setUint16(20, 1, true);
-      /* channel count */
-      view.setUint16(22, numChannels, true);
-      /* sample rate */
-      view.setUint32(24, sampleRate, true);
-      /* byte rate (sample rate * block align) */
-      view.setUint32(28, byteRate, true);
-      /* block align (channel count * bytes per sample) */
-      view.setUint16(32, blockAlign, true);
-      /* bits per sample */
-      view.setUint16(34, bitsPerSample, true);
-      /* data chunk identifier */
-      writeString(36, 'data');
-      /* data chunk length */
-      view.setUint32(40, dataSize, true);
-
-      // Interleave left and right channels (L, R, L, R) as int16
-      let offset = 44;
-      for (let i = 0; i < totalSamples; i++) {
-        // Clamp and convert to 16-bit signed integer
-        let sL = Math.max(-1, Math.min(1, leftChannel[i]));
-        let sR = Math.max(-1, Math.min(1, rightChannel[i]));
-        view.setInt16(offset, sL < 0 ? sL * 32768 : sL * 32767, true);
-        offset += 2;
-        view.setInt16(offset, sR < 0 ? sR * 32768 : sR * 32767, true);
-        offset += 2;
-      }
-
-      const blob = new Blob([view], { type: 'audio/wav' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      }, 300);
-    }
-
-    // ==========================================
-    // 7. MIDI SKYLINE EXTRACTOR (Tonejs/Midi parser)
-    // Matches extract_skyline_melody logic
-    // ==========================================
-    async function handleMidiFileUpload(file) {
-      try {
-        const arrayBuffer = await file.arrayBuffer();
-        const midi = new Midi(arrayBuffer);
-        
-        let detectedBpm = 120.0;
-        if (midi.header && midi.header.tempos && midi.header.tempos.length > 0) {
-          detectedBpm = Math.round(midi.header.tempos[0].bpm);
-        }
-
-        const rawEvents = [];
-        midi.tracks.forEach(track => {
-          track.notes.forEach(note => {
-            if (note.time < 30.0) { // read up to 30s
-              rawEvents.push([note.time, Math.max(0.08, note.duration), note.midi]);
-            }
-          });
-        });
-
-        if (rawEvents.length === 0) {
-          showToast("未在 MIDI 文件中检测到音符事件！");
-          return;
-        }
-
-        // Sort by start time
-        rawEvents.sort((a, b) => a[0] - b[0]);
-
-        // Skyline filter: highest pitch note at any overlapping moment
-        const skyline = [];
-        for (let i = 0; i < rawEvents.length; i++) {
-          const [start, dur, pitch] = rawEvents[i];
-          if (skyline.length > 0) {
-            const [prevStart, prevDur, prevPitch] = skyline[skyline.length - 1];
-            if (start < prevStart + prevDur) {
-              skyline[skyline.length - 1] = [prevStart, Math.max(0.05, start - prevStart), prevPitch];
-            }
-          }
-          skyline.push([start, dur, pitch]);
-        }
-
-        state.melodyEvents = skyline;
-        state.originalBpm = detectedBpm;
-        state.currentPresetKey = 'custom_uploaded';
-
-        // Uncheck presets
-        document.querySelectorAll('input[name="melody_preset"]').forEach(radio => radio.checked = false);
-
-        // Update indicator
-        document.getElementById('melody-notes-badge').textContent = `${skyline.length} 音符 (已提取天际线)`;
-        showToast(`已成功导入 MIDI：提取到 ${skyline.length} 个旋律音符！`);
-
-        rebuildCurrentAudioTrack(true);
-        drawPianoRoll();
-      } catch (err) {
-        console.error(err);
-        showToast("解析 MIDI 失败，请确保格式正确。");
-      }
-    }
-
-    // ==========================================
-    // 8. AUDIO PLAYBACK & REALTIME VISUALIZER
-    // ==========================================
-    function initAudioContext() {
-      if (!state.audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        state.audioCtx = new AudioContextClass();
-        state.masterGain = state.audioCtx.createGain();
-        state.masterGain.gain.setValueAtTime(state.volume, state.audioCtx.currentTime);
-
-        // Dual Analyzers for Stereo Oscilloscope
-        const splitter = state.audioCtx.createChannelSplitter(2);
-        state.analyserL = state.audioCtx.createAnalyser();
-        state.analyserR = state.audioCtx.createAnalyser();
-        state.analyserL.fftSize = 1024;
-        state.analyserR.fftSize = 1024;
-
-        state.masterGain.connect(splitter);
-        splitter.connect(state.analyserL, 0);
-        splitter.connect(state.analyserR, 1);
-        state.masterGain.connect(state.audioCtx.destination);
-      }
-      if (state.audioCtx.state === 'suspended') {
-        state.audioCtx.resume();
-      }
-    }
-
-    let renderedTrackData = null;
-
-    function rebuildCurrentAudioTrack(autoPlayIfPlaying = false) {
-      initAudioContext();
-      renderedTrackData = renderEmotionAudio(
-        state.currentEmotion,
-        state.melodyEvents,
-        state.originalBpm,
-        state.targetDuration,
-        state.audioCtx
-      );
-      state.currentAudioBuffer = renderedTrackData.audioBuffer;
-
-      // Update UI displays
-      document.getElementById('active-bpm-display').textContent = `${renderedTrackData.scaledBpm.toFixed(1)} BPM (Scaled)`;
-      document.getElementById('seek-slider').max = renderedTrackData.totalDuration;
-
-      if (state.isPlaying) {
-        stopPlayback();
-        if (autoPlayIfPlaying) {
-          playAudioFrom(state.currentTime);
-        }
-      }
-    }
-
-    function playAudioFrom(offsetSec) {
-      initAudioContext();
-      if (!state.currentAudioBuffer) {
-        rebuildCurrentAudioTrack(false);
-      }
-
-      stopPlayback(false); // stop current node without zeroing position
-
-      state.activeAudioSource = state.audioCtx.createBufferSource();
-      state.activeAudioSource.buffer = state.currentAudioBuffer;
-      state.activeAudioSource.loop = state.isLooping;
-      state.activeAudioSource.connect(state.masterGain);
-
-      const safeOffset = Math.min(offsetSec, state.currentAudioBuffer.duration - 0.05);
-      state.playbackStartAudioCtxTime = state.audioCtx.currentTime;
-      state.startTimeOffset = safeOffset;
-
-      state.activeAudioSource.start(0, safeOffset);
-      state.isPlaying = true;
-
-      // UI state
-      document.getElementById('playing-indicator').classList.remove('hidden');
-      updatePlayButtonUI();
-    }
-
-    function pausePlayback() {
-      if (!state.isPlaying) return;
-      if (state.audioCtx && state.activeAudioSource) {
-        const elapsed = state.audioCtx.currentTime - state.playbackStartAudioCtxTime;
-        state.currentTime = (state.startTimeOffset + elapsed) % state.currentAudioBuffer.duration;
-        state.activeAudioSource.stop();
-        state.activeAudioSource.disconnect();
-        state.activeAudioSource = null;
-      }
-      state.isPlaying = false;
-      document.getElementById('playing-indicator').classList.add('hidden');
-      updatePlayButtonUI();
-    }
-
-    function stopPlayback(resetTime = true) {
-      if (state.activeAudioSource) {
-        try {
-          state.activeAudioSource.stop();
-          state.activeAudioSource.disconnect();
-        } catch (e) {}
-        state.activeAudioSource = null;
-      }
-      state.isPlaying = false;
-      if (resetTime) {
-        state.currentTime = 0;
-        document.getElementById('seek-slider').value = 0;
-        updateTimeDisplay(0, renderedTrackData ? renderedTrackData.totalDuration : state.targetDuration);
-      }
-      document.getElementById('playing-indicator').classList.add('hidden');
-      updatePlayButtonUI();
-    }
-
-    function updatePlayButtonUI() {
-      const btn = document.getElementById('btn-play-pause');
-      if (state.isPlaying) {
-        btn.innerHTML = `<i data-lucide="pause" class="w-6 h-6 fill-current"></i>`;
-      } else {
-        btn.innerHTML = `<i data-lucide="play" class="w-6 h-6 fill-current"></i>`;
-      }
-      lucide.createIcons();
-    }
-
-    function updateTimeDisplay(current, total) {
-      const format = (sec) => {
-        const m = Math.floor(sec / 60);
-        const s = Math.floor(sec % 60);
-        return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-      };
-      document.getElementById('time-display').textContent = `${format(current)} / ${format(total)}`;
-    }
-
-    // ==========================================
-    // 9. OSCILLOSCOPE & CANVAS ANIMATIONS
-    // ==========================================
-    const oscCanvas = document.getElementById('oscilloscope-canvas');
-    const oscCtx = oscCanvas.getContext('2d');
-    const prCanvas = document.getElementById('pianoroll-canvas');
-    const prCtx = prCanvas.getContext('2d');
-
-    function resizeCanvases() {
-      const dpr = window.devicePixelRatio || 1;
-      const oscRect = oscCanvas.getBoundingClientRect();
-      oscCanvas.width = oscRect.width * dpr;
-      oscCanvas.height = oscRect.height * dpr;
-      oscCtx.scale(dpr, dpr);
-
-      const prRect = prCanvas.getBoundingClientRect();
-      prCanvas.width = prRect.width * dpr;
-      prCanvas.height = prRect.height * dpr;
-      prCtx.scale(dpr, dpr);
-
-      drawPianoRoll();
-    }
-
-    window.addEventListener('resize', resizeCanvases);
-
-    // Draw Static Piano Roll
-    function drawPianoRoll() {
-      const w = prCanvas.getBoundingClientRect().width;
-      const h = prCanvas.getBoundingClientRect().height;
-      if (w === 0 || h === 0) return;
-
-      prCtx.clearRect(0, 0, w, h);
-
-      // Background grid
-      prCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
-      prCtx.lineWidth = 1;
-      for (let y = 0; y < h; y += 12) {
-        prCtx.beginPath();
-        prCtx.moveTo(0, y);
-        prCtx.lineTo(w, y);
-        prCtx.stroke();
-      }
-
-      if (!state.melodyEvents || state.melodyEvents.length === 0) return;
-
-      // Find min/max pitch
-      let minP = 127;
-      let maxP = 0;
-      state.melodyEvents.forEach(e => {
-        if (e[2] < minP) minP = e[2];
-        if (e[2] > maxP) maxP = e[2];
-      });
-      minP = Math.max(20, minP - 2);
-      maxP = Math.min(108, maxP + 2);
-
-      const maxTime = Math.max(state.targetDuration, state.melodyEvents[state.melodyEvents.length - 1][0] + state.melodyEvents[state.melodyEvents.length - 1][1]);
-      const config = EMOTION_CONFIG[state.currentEmotion];
-
-      // Draw Notes
-      state.melodyEvents.forEach(([start, dur, pitch]) => {
-        const x = (start / maxTime) * w;
-        const noteW = Math.max(4, (dur / maxTime) * w - 1);
-        const normPitch = (pitch - minP) / (maxP - minP || 1);
-        const y = h - normPitch * (h - 16) - 10;
-
-        prCtx.fillStyle = config.color;
-        prCtx.shadowColor = config.color;
-        prCtx.shadowBlur = 4;
-        prCtx.beginPath();
-        prCtx.roundRect(x, y, noteW, 8, 3);
-        prCtx.fill();
-        prCtx.shadowBlur = 0;
-      });
-
-      // Playhead on Piano Roll
-      const progress = state.currentTime / (renderedTrackData ? renderedTrackData.totalDuration : state.targetDuration);
-      const playheadX = Math.min(w, progress * w);
-      prCtx.strokeStyle = '#ffffff';
-      prCtx.lineWidth = 2;
-      prCtx.beginPath();
-      prCtx.moveTo(playheadX, 0);
-      prCtx.lineTo(playheadX, h);
-      prCtx.stroke();
-    }
-
-    // Animation Loop
-    function renderVisualizerLoop() {
-      requestAnimationFrame(renderVisualizerLoop);
-
-      const oscRect = oscCanvas.getBoundingClientRect();
-      const w = oscRect.width;
-      const h = oscRect.height;
-      if (w === 0 || h === 0) return;
-
-      oscCtx.clearRect(0, 0, w, h);
-
-      // Draw Center Baseline
-      oscCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-      oscCtx.lineWidth = 1;
-      oscCtx.beginPath();
-      oscCtx.moveTo(0, h / 2);
-      oscCtx.lineTo(w, h / 2);
-      oscCtx.stroke();
-
-      if (state.isPlaying && state.audioCtx && state.analyserL && state.analyserR) {
-        const bufferLen = state.analyserL.fftSize;
-        const dataL = new Float32Array(bufferLen);
-        const dataR = new Float32Array(bufferLen);
-        state.analyserL.getFloatTimeDomainData(dataL);
-        state.analyserR.getFloatTimeDomainData(dataR);
-
-        const config = EMOTION_CONFIG[state.currentEmotion];
-
-        // Draw Left Channel (Primary Emotion Color)
-        oscCtx.lineWidth = 2;
-        oscCtx.strokeStyle = config.color;
-        oscCtx.beginPath();
-        const sliceWidth = w / bufferLen;
-        let x = 0;
-        for (let i = 0; i < bufferLen; i++) {
-          const v = dataL[i];
-          const y = (v * (h * 0.42)) + (h / 2);
-          if (i === 0) oscCtx.moveTo(x, y);
-          else oscCtx.lineTo(x, y);
-          x += sliceWidth;
-        }
-        oscCtx.stroke();
-
-        // Draw Right Channel (Stereo Accent Color)
-        oscCtx.lineWidth = 1.5;
-        oscCtx.strokeStyle = config.accent;
-        oscCtx.beginPath();
-        x = 0;
-        for (let i = 0; i < bufferLen; i++) {
-          const v = dataR[i];
-          const y = (v * (h * 0.42)) + (h / 2);
-          if (i === 0) oscCtx.moveTo(x, y);
-          else oscCtx.lineTo(x, y);
-          x += sliceWidth;
-        }
-        oscCtx.stroke();
-
-        // Update Playback Progress
-        const elapsed = state.audioCtx.currentTime - state.playbackStartAudioCtxTime;
-        state.currentTime = (state.startTimeOffset + elapsed);
-        const totalDur = renderedTrackData ? renderedTrackData.totalDuration : state.targetDuration;
-
-        if (state.currentTime >= totalDur) {
-          if (state.isLooping) {
-            state.currentTime %= totalDur;
-            state.playbackStartAudioCtxTime = state.audioCtx.currentTime;
-            state.startTimeOffset = 0;
-          } else {
-            stopPlayback(true);
-          }
-        }
-
-        document.getElementById('seek-slider').value = state.currentTime;
-        updateTimeDisplay(state.currentTime, totalDur);
-        drawPianoRoll();
-      } else {
-        // Idle ambient gentle wave
-        const t = performance.now() * 0.003;
-        const config = EMOTION_CONFIG[state.currentEmotion];
-        oscCtx.lineWidth = 1.5;
-        oscCtx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-        oscCtx.beginPath();
-        for (let x = 0; x < w; x += 4) {
-          const y = (h / 2) + Math.sin(x * 0.03 + t) * 4;
-          if (x === 0) oscCtx.moveTo(x, y);
-          else oscCtx.lineTo(x, y);
-        }
-        oscCtx.stroke();
-      }
-    }
-
-    // ==========================================
-    // 10. EMOTION SWITCHER & UI DYNAMICS
-    // ==========================================
-    function setEmotion(emotionKey, shouldRebuild = true) {
-      if (!EMOTION_CONFIG[emotionKey]) return;
-      state.currentEmotion = emotionKey;
-      const config = EMOTION_CONFIG[emotionKey];
-
-      // Update Card Visuals
-      document.querySelectorAll('.emotion-card').forEach(btn => {
-        if (btn.dataset.emotion === emotionKey) {
-          btn.classList.add('active', 'border-emerald-500', 'bg-emerald-950/40');
-          btn.classList.remove('border-slate-800', 'bg-slate-900/50');
-        } else {
-          btn.classList.remove('active', 'border-emerald-500', 'bg-emerald-950/40');
-          btn.classList.add('border-slate-800', 'bg-slate-900/50');
-        }
-      });
-
-      // Update Header Pill
-      const pill = document.getElementById('current-mode-pill');
-      pill.innerHTML = `
-        <span class="w-2 h-2 rounded-full animate-ping" style="background-color: ${config.color}"></span>
-        <span>当前模式：${config.name}</span>
-      `;
-      pill.className = `inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold ${config.badgeBg} ${config.badgeText} border ${config.badgeBorder} w-fit`;
-
-      // Update Background Ambient Orbs
-      const orb1 = document.getElementById('orb-1');
-      const orb2 = document.getElementById('orb-2');
-      if (emotionKey === 'joy') {
-        orb1.style.backgroundColor = '#10b981';
-        orb2.style.backgroundColor = '#fbbf24';
-      } else if (emotionKey === 'boss') {
-        orb1.style.backgroundColor = '#ef4444';
-        orb2.style.backgroundColor = '#b91c1c';
-      } else if (emotionKey === 'sad') {
-        orb1.style.backgroundColor = '#3b82f6';
-        orb2.style.backgroundColor = '#6366f1';
-      } else if (emotionKey === 'peaceful') {
-        orb1.style.backgroundColor = '#14b8a6';
-        orb2.style.backgroundColor = '#f59e0b';
-      }
-
-      // Update URL hash for sharing
-      updateUrlHash();
-
-      if (shouldRebuild) {
-        rebuildCurrentAudioTrack(state.isPlaying);
-      }
-      drawPianoRoll();
-    }
-
-    function updateUrlHash() {
-      const params = new URLSearchParams();
-      params.set('mood', state.currentEmotion);
-      params.set('song', state.currentPresetKey);
-      params.set('dur', state.targetDuration);
-      window.location.hash = params.toString();
-    }
-
-    function loadStateFromUrlHash() {
-      if (!window.location.hash) return;
-      try {
-        const hash = window.location.hash.substring(1);
-        const params = new URLSearchParams(hash);
-        const mood = params.get('mood');
-        const song = params.get('song');
-        const dur = params.get('dur');
-
-        if (dur && (dur === '15' || dur === '30')) {
-          setDuration(parseFloat(dur), false);
-        }
-
-        if (song && PRESETS[song]) {
-          state.currentPresetKey = song;
-          state.melodyEvents = JSON.parse(JSON.stringify(PRESETS[song].melody));
-          state.originalBpm = PRESETS[song].bpm;
-          const radio = document.querySelector(`input[name="melody_preset"][value="${song}"]`);
-          if (radio) radio.checked = true;
-          highlightSelectedPreset();
-        }
-
-        if (mood && EMOTION_CONFIG[mood]) {
-          setEmotion(mood, false);
-        }
-      } catch (e) {
-        console.warn("Failed to parse URL hash state:", e);
-      }
-    }
-
-    function highlightSelectedPreset() {
-      document.querySelectorAll('.preset-label').forEach(label => {
-        const radio = label.querySelector('input[type="radio"]');
-        if (radio && radio.checked) {
-          label.classList.add('border-emerald-500/60', 'bg-emerald-950/20');
-          label.classList.remove('border-slate-800', 'bg-slate-900/40');
-        } else {
-          label.classList.remove('border-emerald-500/60', 'bg-emerald-950/20');
-          label.classList.add('border-slate-800', 'bg-slate-900/40');
-        }
-      });
-    }
-
-    function setDuration(durSec, shouldRebuild = true) {
-      state.targetDuration = durSec;
-      document.getElementById('duration-indicator').textContent = `${durSec.toFixed(1)} 秒`;
-      document.querySelectorAll('.duration-pill').forEach(btn => {
-        if (parseFloat(btn.dataset.duration) === durSec) {
-          btn.classList.add('active', 'bg-emerald-600', 'text-white', 'font-semibold', 'shadow');
-          btn.classList.remove('text-slate-400');
-        } else {
-          btn.classList.remove('active', 'bg-emerald-600', 'text-white', 'font-semibold', 'shadow');
-          btn.classList.add('text-slate-400');
-        }
-      });
-      if (shouldRebuild) {
-        rebuildCurrentAudioTrack(state.isPlaying);
-      }
-      updateUrlHash();
-    }
-
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      document.getElementById('toast-text').textContent = msg;
-      toast.classList.remove('translate-y-20', 'opacity-0');
-      toast.classList.add('translate-y-0', 'opacity-100');
-      setTimeout(() => {
-        toast.classList.remove('translate-y-0', 'opacity-100');
-        toast.classList.add('translate-y-20', 'opacity-0');
-      }, 2600);
-    }
-
-    // ==========================================
-    // 11. EVENT ATTACHMENTS & INITIALIZATION
-    // ==========================================
-    document.addEventListener('DOMContentLoaded', () => {
-      lucide.createIcons();
-
-      // Emotion Button Listeners
-      document.querySelectorAll('.emotion-card').forEach(btn => {
-        btn.addEventListener('click', () => {
-          setEmotion(btn.dataset.emotion);
-        });
-      });
-
-      // Preset Radio Selection Listeners
-      document.querySelectorAll('input[name="melody_preset"]').forEach(radio => {
-        radio.addEventListener('change', (e) => {
-          const key = e.target.value;
-          if (PRESETS[key]) {
-            state.currentPresetKey = key;
-            state.melodyEvents = JSON.parse(JSON.stringify(PRESETS[key].melody));
-            state.originalBpm = PRESETS[key].bpm;
-            highlightSelectedPreset();
-            document.getElementById('melody-notes-badge').textContent = `${state.melodyEvents.length} 音符`;
-            rebuildCurrentAudioTrack(state.isPlaying);
-            drawPianoRoll();
-            updateUrlHash();
-          }
-        });
-      });
-
-      // Duration selector
-      document.querySelectorAll('.duration-pill').forEach(btn => {
-        btn.addEventListener('click', () => {
-          setDuration(parseFloat(btn.dataset.duration));
-        });
-      });
-
-      // Transport: Play / Pause
-      document.getElementById('btn-play-pause').addEventListener('click', () => {
-        if (state.isPlaying) {
-          pausePlayback();
-        } else {
-          playAudioFrom(state.currentTime);
-        }
-      });
-
-      // Transport: Stop
-      document.getElementById('btn-stop').addEventListener('click', () => {
-        stopPlayback(true);
-      });
-
-      // Transport: Loop Toggle
-      const loopBtn = document.getElementById('btn-loop-toggle');
-      loopBtn.addEventListener('click', () => {
-        state.isLooping = !state.isLooping;
-        document.getElementById('loop-state-text').textContent = `循环: ${state.isLooping ? '开' : '关'}`;
-        if (state.activeAudioSource) {
-          state.activeAudioSource.loop = state.isLooping;
-        }
-      });
-
-      // Seek Bar
-      const seekSlider = document.getElementById('seek-slider');
-      seekSlider.addEventListener('input', (e) => {
-        state.currentTime = parseFloat(e.target.value);
-        if (state.isPlaying) {
-          playAudioFrom(state.currentTime);
-        } else {
-          updateTimeDisplay(state.currentTime, renderedTrackData ? renderedTrackData.totalDuration : state.targetDuration);
-          drawPianoRoll();
-        }
-      });
-
-      // Volume Slider
-      const volSlider = document.getElementById('volume-slider');
-      volSlider.addEventListener('input', (e) => {
-        state.volume = parseFloat(e.target.value);
-        document.getElementById('volume-label').textContent = `${Math.round(state.volume * 100)}%`;
-        if (state.masterGain && state.audioCtx) {
-          state.masterGain.gain.setValueAtTime(state.volume, state.audioCtx.currentTime);
-        }
-      });
-
-      // Drag and Drop MIDI upload
-      const dropZone = document.getElementById('drop-zone');
-      const fileInput = document.getElementById('midi-file-input');
-
-      dropZone.addEventListener('click', () => fileInput.click());
-      fileInput.addEventListener('change', (e) => {
-        if (e.target.files.length > 0) {
-          handleMidiFileUpload(e.target.files[0]);
-        }
-      });
-
-      ['dragenter', 'dragover'].forEach(name => {
-        dropZone.addEventListener(name, (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          dropZone.classList.add('border-emerald-500', 'bg-emerald-950/20');
-        });
-      });
-
-      ['dragleave', 'drop'].forEach(name => {
-        dropZone.addEventListener(name, (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          dropZone.classList.remove('border-emerald-500', 'bg-emerald-950/20');
-        });
-      });
-
-      dropZone.addEventListener('drop', (e) => {
-        if (e.dataTransfer.files.length > 0) {
-          handleMidiFileUpload(e.dataTransfer.files[0]);
-        }
-      });
-
-      // Share Button (copy link with current mood & song encoded in URL hash)
-      document.getElementById('btn-share').addEventListener('click', () => {
-        updateUrlHash();
-        const shareUrl = window.location.href;
-        
-        // Robust copy supporting iframe environments
-        const tempInput = document.createElement("input");
-        tempInput.value = shareUrl;
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand("copy");
-        document.body.removeChild(tempInput);
-
-        showToast("已将分享链接复制到剪贴板！可以直接发给好友试听");
-      });
-
-      // Export WAV Button
-      document.getElementById('btn-export-wav').addEventListener('click', () => {
-        if (!renderedTrackData) {
-          rebuildCurrentAudioTrack(false);
-        }
-        const filename = `${state.currentEmotion}_${state.currentPresetKey}_${state.targetDuration}s.wav`;
-        exportWavFile(renderedTrackData.leftChannel, renderedTrackData.rightChannel, renderedTrackData.sampleRate, filename);
-        showToast(`已生成并导出立体声无损音轨: ${filename}`);
-      });
-
-      // Check URL parameters on boot
-      loadStateFromUrlHash();
-
-      // Initial track build
-      document.getElementById('melody-notes-badge').textContent = `${state.melodyEvents.length} 音符`;
-      resizeCanvases();
-      rebuildCurrentAudioTrack(false);
-      renderVisualizerLoop();
     });
-  </script>
+  } else if (emotion === "peace") {
+    // 空灵立体声钟琴 (泛音交叉)
+    events.forEach(e => {
+      let idx = Math.floor(e.startSec * SR);
+      let numSamples = Math.floor(SR * e.durSec * 1.5);
+      let freq = midiToFreq(e.midi);
+
+      for (let s = 0; s < numSamples && idx + s < totalSamples; s++) {
+        let t = s / SR;
+        let sigL = (Math.sin(2 * Math.PI * freq * t) + 0.12 * Math.sin(2 * Math.PI * 4 * freq * t)) * 0.35;
+        let sigR = (Math.sin(2 * Math.PI * (freq * 1.001) * t) + 0.22 * Math.sin(2 * Math.PI * 4 * freq * t)) * 0.35;
+        let env = Math.exp(-t * 2.8);
+        left[idx + s] += sigL * env;
+        right[idx + s] += sigR * env;
+      }
+    });
+  }
+
+  // 峰值归一化 (防爆音)
+  let maxVal = 0.0001;
+  for (let i = 0; i < totalSamples; i++) {
+    let aL = Math.abs(left[i]);
+    let aR = Math.abs(right[i]);
+    if (aL > maxVal) maxVal = aL;
+    if (aR > maxVal) maxVal = aR;
+  }
+  let scaleFactor = 0.85 / maxVal;
+  for (let i = 0; i < totalSamples; i++) {
+    left[i] *= scaleFactor;
+    right[i] *= scaleFactor;
+  }
+
+  return { left, right, totalSamples };
+}
+
+// 重新渲染当前音频到 Web Audio 缓冲
+function renderCurrentEmotion() {
+  if (!parsedMelody.length) return;
+  const targetDuration = 30.0;
+  let tScale = 1.0;
+  if (currentEmotion === "joy") tScale = 1.35;
+  else if (currentEmotion === "boss") tScale = 1.25;
+  else if (currentEmotion === "sad") tScale = 0.65;
+  else if (currentEmotion === "peace") tScale = 0.72;
+
+  let scaledBpm = baseBpm * tScale;
+  let events = loopMelody(parsedMelody, targetDuration, tScale);
+  let audioData = renderEmotionAudio(events, currentEmotion, targetDuration, tScale, scaledBpm);
+
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  currentBuffer = audioCtx.createBuffer(2, audioData.totalSamples, SR);
+  currentBuffer.getChannelData(0).set(audioData.left);
+  currentBuffer.getChannelData(1).set(audioData.right);
+
+  trackInfo.innerText = `当前情绪: ${currentEmotion.toUpperCase()} | 旋律音符: ${parsedMelody.length} 个`;
+}
+
+// 异步加载 MIDI 文件
+async function loadMidiFile(filename) {
+  trackInfo.innerHTML = `<span class="loading-spin">⏳</span> 正在加载并解析: ${filename}...`;
+  try {
+    const relativePath = "midi_files/" + filename;
+    const res = await fetch(relativePath);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const ab = await res.arrayBuffer();
+    const midi = new Midi(ab);
+    const extracted = extractSkylineFromMidi(midi);
+    parsedMelody = extracted.skyline;
+    baseBpm = extracted.bpm || 120.0;
+    renderCurrentEmotion();
+    trackInfo.innerText = `已载入: ${filename} (BPM: ${Math.round(baseBpm)})`;
+  } catch (err) {
+    trackInfo.innerText = `加载失败: 找不到 midi_files/${filename}，请确认路径`;
+    console.error(err);
+  }
+}
+
+// 播放 / 暂停
+function playAudio() {
+  if (!currentBuffer) return;
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  if (isPlaying) stopAudio();
+
+  sourceNode = audioCtx.createBufferSource();
+  sourceNode.buffer = currentBuffer;
+  sourceNode.connect(audioCtx.destination);
+  sourceNode.onended = () => { isPlaying = false; playBtn.innerText = "▶ 播放当前情绪"; };
+  sourceNode.start(0);
+  startTime = audioCtx.currentTime;
+  isPlaying = true;
+  playBtn.innerText = "⏸ 正在播放中...";
+}
+
+function stopAudio() {
+  if (sourceNode && isPlaying) {
+    sourceNode.stop();
+    sourceNode.disconnect();
+  }
+  isPlaying = false;
+  playBtn.innerText = "▶ 播放当前情绪";
+}
+
+playBtn.addEventListener("click", () => {
+  if (isPlaying) stopAudio();
+  else playAudio();
+});
+
+stopBtn.addEventListener("click", stopAudio);
+
+trackSelect.addEventListener("change", (e) => {
+  stopAudio();
+  loadMidiFile(e.target.value);
+});
+
+// 导出 16-Bit 立体声 WAV
+exportBtn.addEventListener("click", () => {
+  if (!currentBuffer) return;
+  const left = currentBuffer.getChannelData(0);
+  const right = currentBuffer.getChannelData(1);
+  const numSamples = left.length;
+
+  const buffer = new ArrayBuffer(44 + numSamples * 4);
+  const view = new DataView(buffer);
+
+  function writeString(offset, str) {
+    for (let i = 0; i < str.length; i++) {
+      view.setUint8(offset + i, str.charCodeAt(i));
+    }
+  }
+
+  writeString(0, 'RIFF');
+  view.setUint32(4, 36 + numSamples * 4, true);
+  writeString(8, 'WAVE');
+  writeString(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 2, true); // Stereo
+  view.setUint32(24, SR, true);
+  view.setUint32(28, SR * 4, true);
+  view.setUint16(32, 4, true);
+  view.setUint16(34, 16, true);
+  writeString(36, 'data');
+  view.setUint32(40, numSamples * 4, true);
+
+  let offset = 44;
+  for (let i = 0; i < numSamples; i++) {
+    let sL = Math.max(-1, Math.min(1, left[i])) * 32767;
+    let sR = Math.max(-1, Math.min(1, right[i])) * 32767;
+    view.setInt16(offset, sL, true);
+    view.setInt16(offset + 2, sR, true);
+    offset += 4;
+  }
+
+  const blob = new Blob([view], { type: 'audio/wav' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${currentEmotion}_${trackSelect.value.replace('.mid', '')}.wav`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+// 示波器动画
+function drawViz() {
+  requestAnimationFrame(drawViz);
+  const w = vizCanvas.width = vizCanvas.clientWidth;
+  const h = vizCanvas.height = vizCanvas.clientHeight;
+  ctx2d.fillStyle = "#090d16";
+  ctx2d.fillRect(0, 0, w, h);
+
+  if (!isPlaying || !currentBuffer) {
+    ctx2d.strokeStyle = "#1e293b";
+    ctx2d.beginPath();
+    ctx2d.moveTo(0, h / 2);
+    ctx2d.lineTo(w, h / 2);
+    ctx2d.stroke();
+    return;
+  }
+
+  const left = currentBuffer.getChannelData(0);
+  let playHead = Math.floor((audioCtx.currentTime - startTime) * SR);
+  let sliceLen = Math.floor(SR * 0.04);
+  let startIdx = Math.max(0, playHead);
+
+  ctx2d.lineWidth = 2;
+  ctx2d.strokeStyle = currentEmotion === "joy" ? "#10b981" : (currentEmotion === "boss" ? "#ef4444" : (currentEmotion === "sad" ? "#6366f1" : "#f59e0b"));
+  ctx2d.beginPath();
+  for (let i = 0; i < w; i++) {
+    let sIdx = startIdx + Math.floor((i / w) * sliceLen);
+    let val = sIdx < left.length ? left[sIdx] : 0;
+    let y = (h / 2) + val * (h / 2) * 0.85;
+    if (i === 0) ctx2d.moveTo(i, y);
+    else ctx2d.lineTo(i, y);
+  }
+  ctx2d.stroke();
+}
+drawViz();
+
+// 初始自动载入默认项
+window.addEventListener("DOMContentLoaded", () => {
+  loadMidiFile(trackSelect.value);
+});
+</script>
 </body>
 </html>
