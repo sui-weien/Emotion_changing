@@ -1,22 +1,23 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Emotion-Conditioned Interactive Game Music Studio</title>
-  <script src="https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.28/build/Midi.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DynaMode Studio — 可控 Token 情绪音乐重构与生成引擎</title>
+  <!-- 可选：用于解析用户上传的 .mid 文件（离线不影响纯文本生成） -->
+  <script src="https://unpkg.com/@tonejs/midi@2.0.28/build/Midi.js"></script>
   <style>
     :root {
-      --bg-dark: #090d16;
-      --card-bg: rgba(18, 24, 38, 0.85);
-      --border-color: #1e293b;
+      --bg-dark: #060913;
+      --card-bg: rgba(15, 23, 42, 0.78);
+      --border-color: rgba(51, 65, 85, 0.65);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
       --accent-cyan: #38bdf8;
       --accent-joy: #10b981;
       --accent-boss: #ef4444;
       --accent-sad: #818cf8;
       --accent-peace: #f59e0b;
-      --text-main: #f1f5f9;
-      --text-muted: #94a3b8;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -26,891 +27,1057 @@
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
       min-height: 100vh;
-      padding: 30px 20px;
+      padding: 24px 18px;
       display: flex;
       justify-content: center;
     }
 
-    .container {
-      width: 100%;
-      max-width: 1100px;
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
+    .container { width: 100%; max-width: 1180px; display: flex; flex-direction: column; gap: 20px; }
 
-    header {
-      text-align: center;
-      margin-bottom: 8px;
-    }
-
+    header { text-align: center; }
     header h1 {
-      font-size: 32px;
+      font-size: 28px;
       font-weight: 800;
       letter-spacing: -0.5px;
       background: linear-gradient(135deg, #38bdf8 0%, #a855f7 50%, #ec4899 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
+    header p { color: var(--text-muted); font-size: 14px; }
 
-    header p {
-      color: var(--text-muted);
-      font-size: 15px;
+    .token-bar {
+      background: rgba(6, 9, 17, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      color: #7dd3fc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      overflow-x: auto;
     }
+    .token-bar span { white-space: nowrap; }
 
-    .main-grid {
-      display: grid;
-      grid-template-columns: 340px 1fr;
-      gap: 24px;
-    }
-
-    @media (max-width: 860px) {
-      .main-grid { grid-template-columns: 1fr; }
-    }
+    .main-grid { display: grid; grid-template-columns: 360px 1fr; gap: 20px; }
+    @media (max-width: 920px) { .main-grid { grid-template-columns: 1fr; } }
 
     .card {
       background: var(--card-bg);
       border: 1px solid var(--border-color);
       border-radius: 16px;
-      padding: 24px;
+      padding: 20px;
       backdrop-filter: blur(16px);
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 14px;
     }
 
     .card-title {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.8px;
       color: var(--accent-cyan);
       display: flex;
       align-items: center;
-      gap: 8px;
+      justify-content: space-between;
     }
 
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    label {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-muted);
-    }
-
-    select {
-      background: #111827;
+    .prompt-row { display: flex; gap: 8px; }
+    .prompt-row input[type="text"] {
+      flex: 1;
+      background: #0f172a;
       border: 1px solid var(--border-color);
       color: var(--text-main);
-      padding: 12px 14px;
+      padding: 10px 12px;
       border-radius: 10px;
-      font-size: 14px;
-      cursor: pointer;
+      font-size: 13px;
       outline: none;
-      transition: all 0.2s;
     }
+    .prompt-row input[type="text"]:focus { border-color: var(--accent-cyan); }
 
-    select:focus {
-      border-color: var(--accent-cyan);
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
-    }
-
-    .emotion-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .emotion-card {
-      border: 2px solid #1f2937;
-      background: #111827;
-      border-radius: 12px;
-      padding: 14px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .emotion-card:hover {
-      transform: translateY(-2px);
-      border-color: #374151;
-    }
-
-    .emotion-card.active[data-emo="joy"] { border-color: var(--accent-joy); background: rgba(16, 185, 129, 0.12); }
-    .emotion-card.active[data-emo="boss"] { border-color: var(--accent-boss); background: rgba(239, 68, 68, 0.12); }
-    .emotion-card.active[data-emo="sad"] { border-color: var(--accent-sad); background: rgba(129, 140, 248, 0.12); }
-    .emotion-card.active[data-emo="peace"] { border-color: var(--accent-peace); background: rgba(245, 158, 11, 0.12); }
-
-    .emotion-card h4 {
-      font-size: 15px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .emotion-card p {
+    .file-drop {
+      border: 1.5px dashed #334155;
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
       font-size: 12px;
       color: var(--text-muted);
-      line-height: 1.4;
+      cursor: pointer;
+      transition: all 0.2s;
     }
+    .file-drop:hover { border-color: var(--accent-cyan); color: var(--text-main); background: rgba(56, 189, 248, 0.06); }
 
-    .viz-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
+    .emotion-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .emotion-card {
+      border: 1.5px solid #1f2937;
+      background: #111827;
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      transition: all 0.18s ease;
     }
+    .emotion-card:hover { transform: translateY(-1px); border-color: #475569; }
+    .emotion-card.active[data-emo="joy"] { border-color: var(--accent-joy); background: rgba(16, 185, 129, 0.14); }
+    .emotion-card.active[data-emo="boss"] { border-color: var(--accent-boss); background: rgba(239, 68, 68, 0.14); }
+    .emotion-card.active[data-emo="sad"] { border-color: var(--accent-sad); background: rgba(129, 140, 248, 0.14); }
+    .emotion-card.active[data-emo="peace"] { border-color: var(--accent-peace); background: rgba(245, 158, 11, 0.14); }
+    .emotion-card h4 { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+    .emotion-card p { font-size: 11px; color: var(--text-muted); }
 
+    .token-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ctrl-group { display: flex; flex-direction: column; gap: 4px; }
+    .ctrl-group label { font-size: 11px; font-weight: 600; color: var(--text-muted); display: flex; justify-content: space-between; }
+    select, input[type="range"] {
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 7px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      outline: none;
+    }
+    input[type="range"] { padding: 0; accent-color: var(--accent-cyan); cursor: pointer; }
+
+    .viz-panel { display: flex; flex-direction: column; gap: 14px; }
     .scope-box {
       width: 100%;
-      height: 160px;
+      height: 170px;
       background: #060911;
       border: 1px solid var(--border-color);
       border-radius: 12px;
       overflow: hidden;
       position: relative;
     }
-
-    .scope-box canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
+    .scope-box canvas { width: 100%; height: 100%; display: block; }
     .scope-tag {
       position: absolute;
-      top: 10px;
+      top: 8px;
       left: 12px;
       font-size: 11px;
       color: var(--text-muted);
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
       text-transform: uppercase;
       pointer-events: none;
+      z-index: 2;
     }
 
     .transport-bar {
       display: flex;
       flex-direction: column;
       gap: 12px;
-      background: #111827;
-      padding: 16px 20px;
+      background: #0f172a;
+      padding: 14px 18px;
       border-radius: 12px;
       border: 1px solid var(--border-color);
     }
+    .progress-container { display: flex; align-items: center; gap: 12px; }
+    .progress-container input[type="range"] { flex: 1; }
+    .time-badge { font-size: 12px; color: var(--text-muted); font-family: monospace; min-width: 82px; text-align: right; }
 
-    .progress-container {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .progress-container input[type="range"] {
-      flex: 1;
-      accent-color: var(--accent-cyan);
-      cursor: pointer;
-    }
-
-    .time-badge {
-      font-size: 12px;
-      color: var(--text-muted);
-      font-family: monospace;
-      min-width: 75px;
-      text-align: right;
-    }
-
-    .btn-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
+    .btn-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .btn {
-      padding: 10px 20px;
+      padding: 9px 16px;
       border-radius: 8px;
       border: none;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      transition: all 0.2s;
+      transition: all 0.18s;
     }
-
-    .btn-primary {
-      background: var(--accent-cyan);
-      color: #090d16;
-    }
-
-    .btn-primary:hover {
-      filter: brightness(1.15);
-      transform: translateY(-1px);
-    }
-
-    .btn-outline {
-      background: #1e293b;
-      color: var(--text-main);
-    }
-
-    .btn-outline:hover {
-      background: #334155;
-    }
-
-    .btn-export {
-      margin-left: auto;
-      background: #10b981;
-      color: #064e3b;
-    }
-
-    .btn-export:hover {
-      background: #34d399;
-    }
+    .btn-primary { background: var(--accent-cyan); color: #060913; }
+    .btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    .btn-outline { background: #1e293b; color: var(--text-main); }
+    .btn-outline:hover { background: #334155; }
+    .btn-export { margin-left: auto; background: #10b981; color: #064e3b; }
+    .btn-export:hover { background: #34d399; }
 
     .info-footer {
-      font-size: 13px;
+      font-size: 12px;
       color: var(--text-muted);
       display: flex;
       justify-content: space-between;
       border-top: 1px solid var(--border-color);
-      padding-top: 14px;
-      margin-top: 4px;
+      padding-top: 12px;
     }
-
-    .loading-spin {
-      display: inline-block;
-      animation: spin 1s linear infinite;
-    }
-    @keyframes spin { 100% { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
+  <div class="container">
+    <header>
+      <h1>DynaMode Studio</h1>
+      <p>基于 Control Tokens 的可控游戏音乐情绪重构与纯规则 Text-to-Melody 合成引擎 (44.1kHz Stereo DSP)</p>
+    </header>
 
-<div class="container">
-  <header>
-    <h1>🎮 Emotion Interactive Game Music Studio</h1>
-    <p>交互式游戏音乐天际线重构与立体声情绪合成工作台</p>
-  </header>
-
-  <div class="main-grid">
-    <!-- 左侧控制栏 -->
-    <div class="card">
-      <div class="card-title">🎼 乐曲音源配置</div>
-      <div class="form-group">
-        <label for="trackSelect">选择经典曲目 (来自你的 midi_files)</label>
-        <select id="trackSelect">
-          <optgroup label="🐉 勇者斗恶龙 (Dragon Quest)">
-            <option value="Dragon Quest_NES_Dragon Quest_Battle Theme.mid">Dragon Quest - 战斗主题曲</option>
-            <option value="Dragon Quest_NES_Dragon Quest_Castle Theme.mid">Dragon Quest - 城堡王宫曲</option>
-          </optgroup>
-          <optgroup label="⚔️ 最终幻想 VII (Final Fantasy VII)">
-            <option value="Final Fantasy_PS1_Final Fantasy VII_Main Theme.mid">Final Fantasy VII - 主旋律 (Main Theme)</option>
-            <option value="Final Fantasy_PS1_Final Fantasy VII_Battle Theme.mid">Final Fantasy VII - 战斗主题曲</option>
-            <option value="Final Fantasy_PS1_Final Fantasy VII_Anxious Heart.mid">Final Fantasy VII - 焦虑之心 (Anxious Heart)</option>
-            <option value="Final Fantasy_PS1_Final Fantasy VII_Cait Siths Theme.mid">Final Fantasy VII - 凯特·西主题 (Cait Sith)</option>
-            <option value="Final Fantasy_PS1_Final Fantasy VII_Mark of the Traitor.mid">Final Fantasy VII - 叛徒的烙印</option>
-            <option value="Final Fantasy_PS1_Final Fantasy VII_Weapon Raid.mid">Final Fantasy VII - 巨兵突袭 (Weapon Raid)</option>
-            <option value="Final Fantasy_PS1_Final Fantasy VII_Who Are You.mid">Final Fantasy VII - 你是谁 (Who Are You)</option>
-          </optgroup>
-          <optgroup label="🍄 超级马里奥 (Super Mario)">
-            <option value="Super Mario_NES_Super Mario Bros_Main Theme.mid" selected>Super Mario Bros - 地面主旋律</option>
-            <option value="Super Mario_N64_Super Mario 64_Princess Secret Slide.mid">Super Mario 64 - 桃花公主秘密滑道</option>
-            <option value="Super Mario_N64_Super Mario 64_Koopas Theme.mid">Super Mario 64 - 库巴决战 (Koopa's Theme)</option>
-            <option value="Super Mario_N64_Super Mario 64_Haunted Merry Go Round.mid">Super Mario 64 - 幽灵旋转木马</option>
-          </optgroup>
-          <optgroup label="🗡️ 塞尔达传说 (The Legend of Zelda)">
-            <option value="The Legend of Zelda_N64_The Legend of Zelda Ocarina of Time_Zeldas Lullaby.mid">塞尔达传说: 时之笛 - 塞尔达摇篮曲</option>
-            <option value="The Legend of Zelda_N64_The Legend of Zelda Ocarina of Time_Windmill Hut.mid">塞尔达传说: 时之笛 - 风车小屋 / 风暴之歌</option>
-            <option value="The Legend of Zelda_N64_The Legend of Zelda Ocarina of Time_Introduction.mid">塞尔达传说: 时之笛 - 开篇序曲</option>
-          </optgroup>
-          <optgroup label="🗿 旺达与巨像 (Shadow of the Colossus)">
-            <option value="Other_PS2_Shadow of the Colossus_Memories.mid">Shadow of the Colossus - 回忆 (Memories)</option>
-            <option value="Other_PS2_Shadow of the Colossus_Prayer.mid">Shadow of the Colossus - 祈祷 (Prayer)</option>
-            <option value="Other_PS2_Shadow of the Colossus_The Farthest Land.mid">Shadow of the Colossus - 极远之地</option>
-          </optgroup>
-          <optgroup label="❄️ 魔兽世界 & 印第安纳琼斯">
-            <option value="Other_PC_World of Warcraft Wrath of the Lich King_Arthas my Son.mid">魔兽世界: 巫妖王之怒 - 阿尔萨斯我的儿子</option>
-            <option value="Indiana Jones_PC_Indiana Jones and the Fate of Atlantis_Crossing.mid">印第安纳琼斯: 亚特兰蒂斯 - Crossing</option>
-            <option value="Indiana Jones_PC_Indiana Jones and the Last Crusade_The Holy Grail.mid">印第安纳琼斯: 圣战奇兵 - The Holy Grail</option>
-          </optgroup>
-        </select>
-      </div>
-
-      <div class="card-title" style="margin-top: 6px;">🎭 情绪重构矩阵</div>
-      <div class="emotion-list">
-        <div class="emotion-card active" data-emo="joy">
-          <h4 style="color: var(--accent-joy);">🎉 胜利欢快 (Victory Joy)</h4>
-          <p>1.35x 极速、微滑音方波 Lead、Q弹电鼓、NES三角贝斯、乒乓延迟</p>
-        </div>
-        <div class="emotion-card" data-emo="boss">
-          <h4 style="color: var(--accent-boss);">🔥 Boss 危机 (Boss Crisis)</h4>
-          <p>1.25x 速度、双耳失谐宽锯齿波、tanh饱和失真、808饱满底鼓</p>
-        </div>
-        <div class="emotion-card" data-emo="sad">
-          <h4 style="color: var(--accent-sad);">🥀 失败悲伤 (Sad GameOver)</h4>
-          <p>0.65x 慢板、左右耳90度慢速颤音(Stereo Vibrato)、空旷独奏混响</p>
-        </div>
-        <div class="emotion-card" data-emo="peace">
-          <h4 style="color: var(--accent-peace);">🍃 营地宁静 (Peaceful Camp)</h4>
-          <p>0.72x 舒缓、空灵立体声钟琴、4次泛音左右交叉扩散声场、漫长回音</p>
-        </div>
-      </div>
+    <!-- 实时 Token 序列展示条 -->
+    <div class="token-bar">
+      <span id="tokenSequenceText">[MODE_MAJOR] [OCT_0] [LEAD_SQUARE] [RHYTHM_NES_POP] [TEMPO_1.35x] [ARTIC_0.80] [DYN_PUNCHY] [SPACE_PING_PONG]</span>
+      <button class="btn btn-outline" id="copyTokenBtn" style="padding: 4px 10px; font-size: 11px;">复制 Tokens</button>
     </div>
 
-    <!-- 右侧走带与可视化面板 -->
-    <div class="card viz-panel">
-      <div class="card-title">📊 实时声场与双通道示波器</div>
-      
-      <div class="scope-box">
-        <span class="scope-tag" id="scopeTag">Stereo Phase & Waveform (L / R)</span>
-        <canvas id="scopeCanvas"></canvas>
-      </div>
+    <div class="main-grid">
+      <!-- 左侧控制面板 -->
+      <div class="card">
+        <div class="card-title">1. 旋律来源 (Text / MIDI)</div>
+        <div class="prompt-row">
+          <input type="text" id="promptInput" value="heroic rising 8-bit victory theme" placeholder="输入情绪/乐器/速度描述..." />
+          <button class="btn btn-primary" id="genBtn" style="padding: 0 14px;">生成</button>
+        </div>
+        <label class="file-drop" for="midiFileInput">
+          📂 点击或拖入本地 <strong>.mid / .midi</strong> 文件（离线 Skyline 提取）
+          <input type="file" id="midiFileInput" accept=".mid,.midi" style="display:none;" />
+        </label>
 
-      <div class="transport-bar">
-        <div class="progress-container">
-          <input type="range" id="progressBar" min="0" max="30" step="0.1" value="0">
-          <span class="time-badge" id="timeBadge">00:00 / 00:30</span>
+        <div class="card-title" style="margin-top: 4px;">2. 情绪预设宏 (Presets)</div>
+        <div class="emotion-grid">
+          <div class="emotion-card active" data-emo="joy">
+            <h4 style="color: var(--accent-joy);">🎉 胜利欢快</h4>
+            <p>Major · 方波 · NES鼓</p>
+          </div>
+          <div class="emotion-card" data-emo="boss">
+            <h4 style="color: var(--accent-boss);">🔥 Boss 危机</h4>
+            <p>Phrygian · 锯齿 · 808</p>
+          </div>
+          <div class="emotion-card" data-emo="sad">
+            <h4 style="color: var(--accent-sad);">🥀 失败悲伤</h4>
+            <p>Minor · 颤音 · 混响</p>
+          </div>
+          <div class="emotion-card" data-emo="peace">
+            <h4 style="color: var(--accent-peace);">🍃 营地宁静</h4>
+            <p>Major · 钟琴 · 扩散</p>
+          </div>
         </div>
 
-        <div class="btn-row">
-          <button class="btn btn-primary" id="playBtn">▶ 播放当前情绪</button>
-          <button class="btn btn-outline" id="stopBtn">⏹ 停止</button>
-          <button class="btn btn-export" id="exportBtn">💾 导出 16-Bit WAV</button>
+        <div class="card-title" style="margin-top: 4px;">3. 解耦控制变量 (Control Tokens)</div>
+        <div class="token-controls">
+          <div class="ctrl-group">
+            <label>[MODE] 调式</label>
+            <select id="tokMode">
+              <option value="MAJOR">MAJOR (大调)</option>
+              <option value="NAT_MINOR">NAT_MINOR (自然小调)</option>
+              <option value="PHRYGIAN">PHRYGIAN (弗里吉亚危机)</option>
+              <option value="DORIAN">DORIAN (多利亚奇幻)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[OCT] 八度偏移</label>
+            <select id="tokOct">
+              <option value="-1">-1 (低沉厚重)</option>
+              <option value="0" selected>0 (标准)</option>
+              <option value="1">+1 (明亮空灵)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[LEAD] 主奏乐器</label>
+            <select id="tokLead">
+              <option value="SQUARE">SQUARE (8-bit 方波)</option>
+              <option value="SAW">SAW (失谐锯齿波)</option>
+              <option value="VIB_SINE">VIB_SINE (立体声颤音)</option>
+              <option value="CELESTA">CELESTA (钟琴泛音)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[RHYTHM] 节奏低音</label>
+            <select id="tokRhythm">
+              <option value="NES_POP">NES_POP (三角贝斯+电鼓)</option>
+              <option value="BOSS_808">BOSS_808 (饱和Sub+808)</option>
+              <option value="NONE">NONE (纯独奏无鼓)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[DYN_GRAD] 动态梯度</label>
+            <select id="tokDyn">
+              <option value="PUNCHY">PUNCHY (强起音)</option>
+              <option value="CRESCENDO">CRESCENDO (渐强张力)</option>
+              <option value="DIMINUENDO">DIMINUENDO (渐弱舒缓)</option>
+              <option value="FLAT">FLAT (平稳)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[SPACE] 空间声场</label>
+            <select id="tokSpace">
+              <option value="PING_PONG">PING_PONG (乒乓延迟)</option>
+              <option value="CATHEDRAL">CATHEDRAL (大堂混响)</option>
+              <option value="SHIMMER">SHIMMER (回音+混响)</option>
+              <option value="DRY">DRY (干声紧致)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[TEMPO] 速度 <span id="tempoVal">1.35x</span></label>
+            <input type="range" id="tokTempo" min="0.55" max="1.6" step="0.05" value="1.35" />
+          </div>
+          <div class="ctrl-group">
+            <label>[ARTIC] 演奏法 <span id="articVal">0.80</span></label>
+            <input type="range" id="tokArtic" min="0.45" max="1.5" step="0.05" value="0.80" />
+          </div>
         </div>
       </div>
 
-      <div class="info-footer">
-        <span id="trackStatus">状态: 准备就绪</span>
-        <span id="dspParams">采样率: 22050 Hz | 目标长度: 30s</span>
+      <!-- 右侧可视化与走带控制 -->
+      <div class="card viz-panel">
+        <div class="card-title">📊 象征钢琴卷帘与实时声场示波器</div>
+
+        <div class="scope-box" style="height: 175px;">
+          <span class="scope-tag">Symbolic Piano Roll (Melody Skyline & Contour)</span>
+          <canvas id="pianoRollCanvas"></canvas>
+        </div>
+
+        <div class="scope-box" style="height: 155px;">
+          <span class="scope-tag">Stereo Waveform Oscilloscope (L: Cyan / R: Purple)</span>
+          <canvas id="scopeCanvas"></canvas>
+        </div>
+
+        <div class="transport-bar">
+          <div class="progress-container">
+            <input type="range" id="progressBar" min="0" max="24" step="0.05" value="0" />
+            <span class="time-badge" id="timeBadge">00:00 / 00:24</span>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" id="playBtn">▶ 播放当前 Tokens</button>
+            <button class="btn btn-outline" id="stopBtn">⏹ 停止</button>
+            <button class="btn btn-export" id="exportBtn">💾 导出 16-Bit WAV</button>
+          </div>
+        </div>
+
+        <div class="info-footer">
+          <span id="trackStatus">状态: 准备就绪</span>
+          <span id="dspParams">采样率: 44100 Hz | 音符数: 0</span>
+        </div>
       </div>
     </div>
   </div>
-</div>
 
 <script>
-const SR = 22050;
+const SR = 44100;
+const TARGET_SEC = 24;
+
+// 预设情绪宏
+const EMOTION_TOKEN_PRESETS = {
+  joy:   { mode: "MAJOR",     oct: 0,  leadInst: "SQUARE",   bassDrum: "NES_POP",  tempo: 1.35, artic: 0.80, dynGrad: "PUNCHY",     space: "PING_PONG" },
+  boss:  { mode: "PHRYGIAN",  oct: -1, leadInst: "SAW",      bassDrum: "BOSS_808", tempo: 1.25, artic: 0.90, dynGrad: "CRESCENDO",  space: "DRY" },
+  sad:   { mode: "NAT_MINOR", oct: -1, leadInst: "VIB_SINE", bassDrum: "NONE",     tempo: 0.65, artic: 1.15, dynGrad: "DIMINUENDO", space: "CATHEDRAL" },
+  peace: { mode: "MAJOR",     oct: 0,  leadInst: "CELESTA",  bassDrum: "NONE",     tempo: 0.72, artic: 1.40, dynGrad: "FLAT",       space: "SHIMMER" }
+};
+
+let currentTokens = { ...EMOTION_TOKEN_PRESETS.joy };
+let rawSkyline = [];
+let baseBpm = 120;
+let loopedEvents = [];
+let renderedStereo = null; // { left, right, totalSamples }
+
+// Web Audio 播放器状态
 let audioCtx = null;
-let currentBuffer = null;
 let sourceNode = null;
+let analyserL = null, analyserR = null;
 let isPlaying = false;
-let startTime = 0;
+let playStartTime = 0;
 let pauseOffset = 0;
-let parsedMelody = [];
-let baseBpm = 120.0;
-let currentEmotion = "joy";
+let rafId = null;
 
-const trackSelect = document.getElementById("trackSelect");
-const playBtn = document.getElementById("playBtn");
-const stopBtn = document.getElementById("stopBtn");
-const exportBtn = document.getElementById("exportBtn");
-const trackStatus = document.getElementById("trackStatus");
-const dspParams = document.getElementById("dspParams");
-const progressBar = document.getElementById("progressBar");
-const timeBadge = document.getElementById("timeBadge");
-const scopeCanvas = document.getElementById("scopeCanvas");
-const ctx2d = scopeCanvas.getContext("2d");
-
-function midiToFreq(p) {
-  return p > 0 ? 440.0 * Math.pow(2.0, (p - 69.0) / 12.0) : 0.0;
+// ==========================================
+// 1. 确定性 PRNG 与纯规则 Text-to-Tokens
+// ==========================================
+function createSeededRng(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return function() {
+    h += 0x6D2B79F5;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
-// 情绪卡片切换
-document.querySelectorAll(".emotion-card").forEach(card => {
-  card.addEventListener("click", () => {
-    document.querySelectorAll(".emotion-card").forEach(c => c.classList.remove("active"));
-    card.classList.add("active");
-    currentEmotion = card.getAttribute("data-emo");
-    if (parsedMelody.length > 0) {
-      renderCurrentEmotion();
-      if (isPlaying) {
-        stopAudio();
-        playAudio();
-      }
-    }
-  });
-});
+function textToControlTokensAdvanced(promptText) {
+  const raw = promptText.toLowerCase();
+  const words = raw.split(/[^a-z0-9\u4e00-\u9fa5]+/).filter(Boolean);
 
-// 天际线旋律提取
-function extractSkylineFromMidi(midi) {
-  let bpm = 120.0;
-  if (midi.header.tempos && midi.header.tempos.length > 0) {
-    bpm = midi.header.tempos[0].bpm;
+  const LEXICON = {
+    joy: [0.9, 0.8], happy: [0.8, 0.6], victory: [0.9, 0.9], heroic: [0.85, 0.8],
+    win: [0.9, 0.8], bright: [0.7, 0.5], adventure: [0.7, 0.7], jump: [0.8, 0.8],
+    cheerful: [0.85, 0.6], energetic: [0.6, 0.9], 欢快: [0.9, 0.8], 胜利: [0.9, 0.9],
+    boss: [-0.9, 0.9], danger: [-0.8, 0.8], chase: [-0.7, 0.9], battle: [-0.8, 0.9],
+    dark: [-0.8, 0.4], evil: [-0.9, 0.7], tense: [-0.7, 0.8], panic: [-0.8, 0.9],
+    scary: [-0.85, 0.7], intense: [-0.3, 0.9], 危机: [-0.9, 0.9], 紧张: [-0.7, 0.8],
+    sad: [-0.9, -0.7], cry: [-0.9, -0.6], lonely: [-0.8, -0.8], lost: [-0.7, -0.6],
+    tragic: [-0.9, -0.5], gameover: [-0.8, -0.7], rain: [-0.5, -0.6], farewell: [-0.7, -0.7],
+    悲伤: [-0.9, -0.7], 孤独: [-0.8, -0.8],
+    peace: [0.8, -0.8], calm: [0.7, -0.8], camp: [0.7, -0.6], gentle: [0.7, -0.7],
+    dream: [0.6, -0.7], lullaby: [0.8, -0.9], star: [0.7, -0.6], 宁静: [0.8, -0.8], 舒缓: [0.7, -0.7]
+  };
+  const NEGATIONS = new Set(["not", "no", "without", "never", "less", "non", "不", "无", "没有"]);
+  const BOOSTERS = { very: 1.4, super: 1.5, extremely: 1.6, really: 1.3, slightly: 0.5, 非常: 1.4, 极度: 1.6 };
+
+  let vSum = 0, aSum = 0, hits = 0;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (!LEXICON[w]) continue;
+    let mult = 1.0;
+    for (let j = Math.max(0, i - 2); j < i; j++) {
+      if (NEGATIONS.has(words[j])) mult *= -0.8;
+      if (BOOSTERS[words[j]]) mult *= BOOSTERS[words[j]];
+    }
+    vSum += Math.max(-1, Math.min(1, LEXICON[w][0] * mult));
+    aSum += Math.max(-1, Math.min(1, LEXICON[w][1] * mult));
+    hits++;
   }
+
+  const valence = hits ? Math.max(-1, Math.min(1, vSum / hits)) : 0.2;
+  const arousal = hits ? Math.max(-1, Math.min(1, aSum / hits)) : 0.0;
+
+  let tokens = {
+    mode: valence >= 0 ? "MAJOR" : (arousal > 0.15 ? "PHRYGIAN" : "NAT_MINOR"),
+    oct: valence < -0.35 ? -1 : (valence > 0.65 && arousal < 0 ? 1 : 0),
+    leadInst: arousal > 0.2 ? (valence >= 0 ? "SQUARE" : "SAW") : (valence >= 0 ? "CELESTA" : "VIB_SINE"),
+    bassDrum: arousal > 0.15 ? (valence >= 0 ? "NES_POP" : "BOSS_808") : "NONE",
+    tempo: Number((1.0 + arousal * 0.35).toFixed(2)),
+    artic: arousal > 0.2 ? 0.85 : 1.25,
+    dynGrad: arousal > 0.3 ? (valence >= 0 ? "PUNCHY" : "CRESCENDO") : (valence < 0 ? "DIMINUENDO" : "FLAT"),
+    space: arousal < 0 ? (valence >= 0 ? "SHIMMER" : "CATHEDRAL") : (valence >= 0 ? "PING_PONG" : "DRY"),
+    contour: valence >= 0 ? "ASCENDING" : "DESCENDING",
+    density: arousal > 0.3 ? "HIGH" : (arousal < -0.3 ? "LOW" : "MEDIUM")
+  };
+
+  const hasNegBefore = (kw) => new RegExp(`(no|without|not|无|没有)\\s+${kw}`).test(raw);
+  if (raw.includes("dorian") || raw.includes("mystery") || raw.includes("fantasy")) tokens.mode = "DORIAN";
+  if (raw.includes("minor") && !hasNegBefore("minor")) tokens.mode = "NAT_MINOR";
+  if (raw.includes("major") && !hasNegBefore("major")) tokens.mode = "MAJOR";
+  if (raw.includes("8-bit") || raw.includes("retro") || raw.includes("chip")) tokens.leadInst = "SQUARE";
+  if (raw.includes("synth") || raw.includes("saw") || raw.includes("heavy")) tokens.leadInst = "SAW";
+  if (raw.includes("bell") || raw.includes("music box") || raw.includes("celesta")) tokens.leadInst = "CELESTA";
+  if (raw.includes("flute") || raw.includes("violin") || raw.includes("vibrato")) tokens.leadInst = "VIB_SINE";
+  if (hasNegBefore("drum") || hasNegBefore("drums") || raw.includes("solo")) tokens.bassDrum = "NONE";
+  if (raw.includes("808") || raw.includes("heavy beat")) tokens.bassDrum = "BOSS_808";
+  if (raw.includes("fast") || raw.includes("quick")) tokens.tempo = Math.min(1.6, Number((tokens.tempo + 0.25).toFixed(2)));
+  if (raw.includes("slow")) tokens.tempo = Math.max(0.55, Number((tokens.tempo - 0.25).toFixed(2)));
+  if (raw.includes("rising") || raw.includes("climb")) tokens.contour = "ASCENDING";
+  if (raw.includes("falling") || raw.includes("sinking")) tokens.contour = "DESCENDING";
+  if (raw.includes("arch") || raw.includes("wave")) tokens.contour = "ARCH";
+  if (raw.includes("echo") || raw.includes("reverb")) tokens.space = "SHIMMER";
+  if (raw.includes("dry") || hasNegBefore("reverb")) tokens.space = "DRY";
+  return tokens;
+}
+
+// ==========================================
+// 2. 动机语法旋律生成 (A - A' - B - A'')
+// ==========================================
+function generateStructuredMelody(promptText, tokens, rootMidi = 60) {
+  const rng = createSeededRng(promptText.trim() || "default");
+  const SCALES = {
+    MAJOR:     [0, 2, 4, 5, 7, 9, 11],
+    NAT_MINOR: [0, 2, 3, 5, 7, 8, 10],
+    PHRYGIAN:  [0, 1, 3, 5, 7, 8, 10],
+    DORIAN:    [0, 2, 3, 5, 7, 9, 10]
+  };
+  const scale = SCALES[tokens.mode] || SCALES.MAJOR;
+  const RHYTHM_POOLS = {
+    HIGH:   [[0.5, 0.5, 0.5, 0.5, 1.0, 1.0], [0.5, 0.25, 0.25, 0.5, 0.5, 1.0, 1.0]],
+    MEDIUM: [[1.0, 0.5, 0.5, 1.0, 1.0], [0.5, 0.5, 1.0, 2.0]],
+    LOW:    [[2.0, 2.0], [1.5, 0.5, 2.0], [3.0, 1.0]]
+  };
+  const pool = RHYTHM_POOLS[tokens.density || "MEDIUM"];
+  const baseRhythm = pool[Math.floor(rng() * pool.length)];
+
+  let motifDegrees = [];
+  let deg = tokens.contour === "DESCENDING" ? 4 : 0;
+  for (let i = 0; i < baseRhythm.length; i++) {
+    motifDegrees.push(deg);
+    const step = rng() < 0.7 ? 1 : 2;
+    if (tokens.contour === "ASCENDING") deg += (rng() < 0.75 ? step : -1);
+    else if (tokens.contour === "DESCENDING") deg -= (rng() < 0.75 ? step : -1);
+    else deg += (i < baseRhythm.length / 2 ? step : -step);
+  }
+
+  const BAR_CHORD_ROOTS = [0, 3, 4, 0, 0, 5, 4, 0];
+  const BAR_SHIFTS = [0, 2, 3, 0, 4, 2, 1, 0];
+  let skyline = [];
+  let currentBeat = 0;
+
+  for (let bar = 0; bar < 8; bar++) {
+    const bassSemitone = scale[BAR_CHORD_ROOTS[bar] % 7];
+    baseRhythm.forEach((durBeats, idx) => {
+      let noteDeg = motifDegrees[idx] + BAR_SHIFTS[bar];
+      if (bar === 3 && idx === baseRhythm.length - 1) noteDeg = 4; // 半终止
+      if (bar === 7 && idx === baseRhythm.length - 1) noteDeg = 0; // V->I 完满终止
+      noteDeg = Math.max(-2, Math.min(9, noteDeg));
+      const octOffset = Math.floor(noteDeg / 7) * 12;
+      const scaleSemitone = scale[((noteDeg % 7) + 7) % 7];
+      skyline.push({
+        time: currentBeat * 0.5,
+        duration: durBeats * 0.5 * 0.92,
+        midi: rootMidi + octOffset + scaleSemitone,
+        bassMidi: rootMidi - 24 + bassSemitone
+      });
+      currentBeat += durBeats;
+    });
+  }
+  return skyline;
+}
+
+// ==========================================
+// 3. MIDI 解析 (Pitch-Aware Skyline)
+// ==========================================
+function extractSkylineFromMidi(midi) {
+  let bpm = midi.header.tempos && midi.header.tempos.length ? midi.header.tempos[0].bpm : 120;
   let rawNotes = [];
   midi.tracks.forEach(track => {
+    if (track.channel === 9) return;
     track.notes.forEach(note => {
-      rawNotes.push({
-        time: note.time,
-        duration: note.duration,
-        midi: note.midi
-      });
+      if (note.duration > 0.02 && note.midi >= 24 && note.midi <= 108) {
+        rawNotes.push({ time: note.time, duration: note.duration, midi: note.midi });
+      }
     });
   });
+  rawNotes.sort((a, b) => a.time - b.time || b.midi - a.midi);
 
-  rawNotes.sort((a, b) => a.time - b.time);
-
-  let skyline = [];
+  let buckets = [];
   for (let n of rawNotes) {
-    if (skyline.length > 0) {
-      let prev = skyline[skyline.length - 1];
-      if (n.time < prev.time + prev.duration) {
-        prev.duration = Math.max(0.05, n.time - prev.time);
-      }
+    if (!buckets.length || n.time - buckets[buckets.length - 1].time > 0.035) {
+      buckets.push({ time: n.time, notes: [n] });
+    } else {
+      buckets[buckets.length - 1].notes.push(n);
     }
-    skyline.push({
-      time: n.time,
-      duration: n.duration,
-      midi: n.midi
-    });
   }
+  let skyline = buckets.map((b, i) => {
+    let top = b.notes.reduce((p, c) => (c.midi > p.midi ? c : p));
+    let low = b.notes.reduce((p, c) => (c.midi < p.midi ? c : p));
+    let dur = top.duration;
+    if (i + 1 < buckets.length && buckets[i + 1].time < b.time + dur) {
+      dur = Math.max(0.06, buckets[i + 1].time - b.time);
+    }
+    return { time: b.time, duration: dur, midi: top.midi, bassMidi: low.midi };
+  });
   return { skyline, bpm };
 }
 
-// 循环平铺
 function loopMelody(melody, targetSec, tScale) {
   if (!melody.length) return [];
-  let cycleRawEnd = melody[melody.length - 1].time + melody[melody.length - 1].duration;
-  let cycleSec = cycleRawEnd / tScale;
-  let looped = [];
-  let loopOffset = 0.0;
-  while (loopOffset < targetSec) {
+  let cycleSec = (melody[melody.length - 1].time + melody[melody.length - 1].duration) / tScale;
+  if (cycleSec <= 0.1) cycleSec = 4;
+  let looped = [], offset = 0;
+  while (offset < targetSec) {
     for (let e of melody) {
-      let scaledStart = (e.time / tScale) + loopOffset;
-      let scaledDur = e.duration / tScale;
-      if (scaledStart >= targetSec) break;
-      let actualDur = Math.min(scaledDur, targetSec - scaledStart);
-      looped.push({
-        startSec: scaledStart,
-        durSec: actualDur,
-        midi: e.midi
-      });
+      let s = e.time / tScale + offset;
+      if (s >= targetSec) break;
+      looped.push({ startSec: s, durSec: Math.min(e.duration / tScale, targetSec - s), midi: e.midi, bassMidi: e.bassMidi });
     }
-    loopOffset += cycleSec;
+    offset += cycleSec;
   }
   return looped;
 }
 
-// 鼓点原语
+// ==========================================
+// 4. 调式转换与 44.1kHz DSP 合成引擎
+// ==========================================
+function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+function estimateRootKey(events) {
+  const weights = new Float32Array(12);
+  for (let e of events) weights[e.midi % 12] += e.durSec;
+  let best = 0, maxScore = -1;
+  const maj = [0, 2, 4, 5, 7, 9, 11];
+  for (let r = 0; r < 12; r++) {
+    let sc = maj.reduce((acc, iv) => acc + weights[(r + iv) % 12], 0);
+    if (sc > maxScore) { maxScore = sc; best = r; }
+  }
+  return best;
+}
+
+function applyModalToken(midiPitch, rootKey, mode, oct, isBass = false) {
+  let rel = ((midiPitch - rootKey) % 12 + 12) % 12;
+  let shifted = midiPitch;
+  if (mode === "NAT_MINOR" && (rel === 4 || rel === 9 || rel === 11)) shifted -= 1;
+  else if (mode === "PHRYGIAN" && (rel === 2 || rel === 4 || rel === 9 || rel === 11)) shifted -= 1;
+  else if (mode === "DORIAN" && (rel === 4 || rel === 11)) shifted -= 1;
+  shifted += oct * 12;
+  if (isBass) {
+    while (shifted > 52) shifted -= 12;
+    while (shifted < 33) shifted += 12;
+  }
+  return Math.max(24, Math.min(108, shifted));
+}
+
+function triWave(p) { return (2 / Math.PI) * Math.asin(Math.sin(p)); }
+function sawWave(p) {
+  let sum = 0;
+  for (let h = 1; h <= 8; h++) sum += (h % 2 === 0 ? -1 : 1) * (Math.sin(h * p) / h);
+  return sum * 0.6;
+}
+
 function synthPopKick() {
-  const dur = 0.08;
-  const len = Math.floor(SR * dur);
-  const out = new Float32Array(len);
-  let phase = 0;
-  for (let i = 0; i < len; i++) {
+  const out = new Float32Array(Math.floor(SR * 0.09));
+  let p = 0;
+  for (let i = 0; i < out.length; i++) {
     let t = i / SR;
-    let freq = 280.0 * Math.exp(-t * 45.0) + 60.0;
-    phase += (2 * Math.PI * freq) / SR;
-    out[i] = Math.sin(phase) * Math.exp(-t * 35.0) * 0.60;
+    p += (2 * Math.PI * (260 * Math.exp(-t * 45) + 58)) / SR;
+    out[i] = Math.sin(p) * Math.exp(-t * 32) * 0.55;
   }
   return out;
 }
 
 function synthCuteHihat() {
-  const dur = 0.035;
-  const len = Math.floor(SR * dur);
-  const out = new Float32Array(len);
-  for (let i = 0; i < len; i++) {
+  const out = new Float32Array(Math.floor(SR * 0.04));
+  for (let i = 0; i < out.length; i++) {
     let t = i / SR;
-    let metal = Math.sin(2 * Math.PI * 7500.0 * t) * (Math.random() - 0.5);
-    out[i] = metal * Math.exp(-t * 90.0) * 0.40;
+    out[i] = Math.sin(2 * Math.PI * 8200 * t) * (Math.random() * 2 - 1) * Math.exp(-t * 85) * 0.32;
   }
   return out;
 }
 
-function synthElectroKick() {
-  const dur = 0.14;
-  const len = Math.floor(SR * dur);
-  const out = new Float32Array(len);
-  let phase = 0;
-  for (let i = 0; i < len; i++) {
+function synth808Kick() {
+  const out = new Float32Array(Math.floor(SR * 0.24));
+  let p = 0;
+  for (let i = 0; i < out.length; i++) {
     let t = i / SR;
-    let freq = 160.0 * Math.exp(-t * 30.0) + 45.0;
-    phase += (2 * Math.PI * freq) / SR;
-    out[i] = Math.sin(phase) * Math.exp(-t * 24.0) * 0.75;
+    p += (2 * Math.PI * (150 * Math.exp(-t * 28) + 42)) / SR;
+    out[i] = Math.tanh(Math.sin(p) * 1.6) * Math.exp(-t * 14) * 0.72;
   }
   return out;
 }
 
-// DSP 情绪渲染引擎
-function renderEmotionAudio(events, emotion, targetSec, tScale, scaledBpm) {
-  const totalSamples = Math.floor(SR * (targetSec + 1.5));
+function applySchroederReverb(left, right, wet = 0.4, decay = 0.8) {
+  const len = left.length;
+  const combL = [1557, 1617, 1491, 1422];
+  const combR = [1580, 1640, 1514, 1445];
+  const aps = [225, 556];
+
+  function proc(inp, combs) {
+    let out = new Float32Array(len);
+    for (let d of combs) {
+      const buf = new Float32Array(d);
+      let idx = 0;
+      for (let i = 0; i < len; i++) {
+        let del = buf[idx];
+        buf[idx] = inp[i] + del * decay;
+        out[i] += del * 0.25;
+        idx = (idx + 1) % d;
+      }
+    }
+    let sig = out;
+    for (let d of aps) {
+      let nxt = new Float32Array(len);
+      const buf = new Float32Array(d);
+      let idx = 0;
+      for (let i = 0; i < len; i++) {
+        let del = buf[idx];
+        let vn = sig[i] + del * 0.5;
+        buf[idx] = vn;
+        nxt[i] = del - vn * 0.5;
+        idx = (idx + 1) % d;
+      }
+      sig = nxt;
+    }
+    return sig;
+  }
+
+  const wL = proc(left, combL), wR = proc(right, combR);
+  for (let i = 0; i < len; i++) {
+    left[i] = left[i] * (1 - wet * 0.35) + wL[i] * wet;
+    right[i] = right[i] * (1 - wet * 0.35) + wR[i] * wet;
+  }
+}
+
+function applyPingPongDelay(left, right, delaySec, fb = 0.32, wet = 0.22) {
+  const dS = Math.floor(SR * Math.max(0.05, delaySec));
+  const len = left.length;
+  const dL = new Float32Array(len), dR = new Float32Array(len);
+  for (let i = dS; i < len; i++) {
+    dL[i] = right[i - dS] * wet + dR[i - dS] * fb;
+    dR[i] = left[i - dS] * wet + dL[i - dS] * fb;
+  }
+  for (let i = 0; i < len; i++) { left[i] += dL[i]; right[i] += dR[i]; }
+}
+
+function renderTokenDrivenAudio(events, tokens, targetSec, scaledBpm) {
+  const hasTail = tokens.space === "CATHEDRAL" || tokens.space === "SHIMMER";
+  const totalSamples = Math.floor(SR * (targetSec + (hasTail ? 2.5 : 1.2)));
   const left = new Float32Array(totalSamples);
   const right = new Float32Array(totalSamples);
+  const rootKey = estimateRootKey(events);
 
-  if (emotion === "joy") {
-    const kick = synthPopKick();
-    const hihat = synthCuteHihat();
-    let prevEnd = 0.0;
+  const popKick = synthPopKick();
+  const hihat = synthCuteHihat();
+  const kick808 = synth808Kick();
+  let prevEnd = 0;
 
-    events.forEach((e, i) => {
-      let idx = Math.floor(e.startSec * SR);
-      if (idx >= totalSamples) return;
+  events.forEach((e, i) => {
+    let idx = Math.floor(e.startSec * SR);
+    if (idx >= totalSamples) return;
 
-      if (e.startSec - prevEnd > 0.08 || e.durSec >= 0.28) {
-        for (let k = 0; k < kick.length && idx + k < totalSamples; k++) {
-          left[idx + k] += kick[k];
-          right[idx + k] += kick[k];
-        }
+    // 力度动态梯度 (Crescendo / Diminuendo)
+    let prog = (i % 16) / 16;
+    let dynGain = 1.0;
+    if (tokens.dynGrad === "CRESCENDO") dynGain = 0.65 + 0.65 * prog;
+    else if (tokens.dynGrad === "DIMINUENDO") dynGain = 1.15 - 0.55 * prog;
+
+    // 低音与鼓组
+    const isDownbeat = (e.startSec - prevEnd > 0.08 || e.durSec >= 0.25 || i % 2 === 0);
+    if (tokens.bassDrum !== "NONE" && isDownbeat) {
+      let bFreq = midiToFreq(applyModalToken(e.bassMidi, rootKey, tokens.mode, tokens.oct, true));
+      let kick = tokens.bassDrum === "NES_POP" ? popKick : kick808;
+      for (let k = 0; k < kick.length && idx + k < totalSamples; k++) {
+        left[idx + k] += kick[k] * 0.8 * dynGain;
+        right[idx + k] += kick[k] * 0.8 * dynGain;
       }
-
-      let playDur = Math.min(e.durSec * 0.82, 0.22);
-      let sLen = Math.floor(SR * playDur);
-      let freq = midiToFreq(e.midi);
-      let scoopLen = Math.min(Math.floor(SR * 0.015), sLen);
-      let pL = 0, pR = 0;
-
-      for (let s = 0; s < sLen && idx + s < totalSamples; s++) {
-        let t = s / SR;
-        let curFreq = freq;
-        if (s < scoopLen) curFreq *= (0.85 + 0.15 * (s / scoopLen));
-        pL += (2 * Math.PI * curFreq) / SR;
-        pR += (2 * Math.PI * (curFreq * 1.0025)) / SR;
-        let env = Math.exp(-t * 14.0) * 0.35;
-        left[idx + s] += (Math.sin(pL) + 0.30 * Math.sin(3 * pL) + 0.12 * Math.sin(5 * pL)) * env;
-        right[idx + s] += (Math.sin(pR) + 0.30 * Math.sin(3 * pR) + 0.12 * Math.sin(5 * pR)) * env;
+      let bLen = Math.floor(SR * Math.min(e.durSec * 1.15, tokens.bassDrum === "NES_POP" ? 0.28 : 0.45));
+      let pB = 0;
+      for (let b = 0; b < bLen && idx + b < totalSamples; b++) {
+        pB += (2 * Math.PI * bFreq) / SR;
+        let sig = tokens.bassDrum === "NES_POP"
+          ? triWave(pB) * Math.exp(-(b / SR) * 7.5) * 0.36
+          : Math.tanh(Math.sin(pB) * 1.5) * Math.exp(-(b / SR) * 4.5) * 0.40;
+        left[idx + b] += sig * dynGain;
+        right[idx + b] += sig * dynGain;
       }
+    }
 
+    if (tokens.bassDrum === "NES_POP") {
       let midIdx = idx + Math.floor(e.durSec * 0.5 * SR);
       if (midIdx < totalSamples) {
         let ch = i % 2;
         for (let h = 0; h < hihat.length && midIdx + h < totalSamples; h++) {
-          if (ch === 0) left[midIdx + h] += hihat[h] * 0.55;
-          else right[midIdx + h] += hihat[h] * 0.55;
+          if (ch === 0) left[midIdx + h] += hihat[h] * 0.55 * dynGain;
+          else right[midIdx + h] += hihat[h] * 0.55 * dynGain;
         }
-      }
-      prevEnd = e.startSec + e.durSec;
-    });
-
-    let dSamples = Math.floor(SR * (30.0 / scaledBpm));
-    if (totalSamples > dSamples) {
-      for (let i = dSamples; i < totalSamples; i++) {
-        left[i] += right[i - dSamples] * 0.16;
-        right[i] += left[i - dSamples] * 0.16;
       }
     }
-  } else if (emotion === "boss") {
-    const kick = synthElectroKick();
-    let prevEnd = 0.0;
-    events.forEach(e => {
-      let idx = Math.floor(e.startSec * SR);
-      if (idx >= totalSamples) return;
-      if (e.startSec - prevEnd > 0.15 || e.durSec >= 0.4) {
-        for (let k = 0; k < kick.length && idx + k < totalSamples; k++) {
-          left[idx + k] += kick[k] * 0.85;
-          right[idx + k] += kick[k] * 0.85;
-        }
+
+    // 主奏波形合成
+    let freq = midiToFreq(applyModalToken(e.midi, rootKey, tokens.mode, tokens.oct, false));
+    let playDur = e.durSec * tokens.artic;
+    if (tokens.leadInst === "SQUARE") playDur = Math.min(playDur, 0.26);
+    let sLen = Math.floor(SR * playDur);
+    let pL = 0, pR = 0;
+
+    for (let s = 0; s < sLen && idx + s < totalSamples; s++) {
+      let t = s / SR;
+      let fL = freq, fR = freq;
+      if (tokens.leadInst === "SQUARE") {
+        let sc = Math.min(0.015, playDur * 0.2);
+        if (t < sc) fL = fR = freq * (0.86 + 0.14 * (t / sc));
+        fR *= 1.0025;
+      } else if (tokens.leadInst === "SAW") {
+        fR *= 1.0045;
+      } else if (tokens.leadInst === "VIB_SINE") {
+        let vib = 0.0045 * Math.min(1, Math.max(0, (t - 0.15) / Math.max(1e-4, playDur)));
+        fL = freq * (1 + vib * Math.sin(2 * Math.PI * 4.8 * t));
+        fR = freq * (1 + vib * Math.sin(2 * Math.PI * 4.8 * t + Math.PI / 2));
+      } else if (tokens.leadInst === "CELESTA") {
+        fR *= 1.0012;
       }
-      let sLen = Math.floor(SR * e.durSec * 0.85);
-      let freq = midiToFreq(e.midi);
-      let detune = 1.0035;
-      let attack = Math.min(Math.floor(SR * 0.008), Math.floor(sLen / 4));
 
-      for (let s = 0; s < sLen && idx + s < totalSamples; s++) {
-        let t = s / SR;
-        let sigL = Math.sin(2 * Math.PI * freq * t) + 0.45 * Math.sin(2 * Math.PI * 2 * freq * t);
-        let sigR = Math.sin(2 * Math.PI * (freq * detune) * t) + 0.45 * Math.sin(2 * Math.PI * 2 * (freq * detune) * t);
-        sigL = Math.tanh(sigL * 1.3) * 0.45;
-        sigR = Math.tanh(sigR * 1.3) * 0.45;
-        let env = Math.exp(-t * (3.5 / Math.max(e.durSec, 0.2)));
-        if (s < attack && attack > 0) env *= (s / attack);
-        left[idx + s] += sigL * env;
-        right[idx + s] += sigR * env;
+      pL += (2 * Math.PI * fL) / SR;
+      pR += (2 * Math.PI * fR) / SR;
+      let sigL = 0, sigR = 0, env = 1;
+
+      if (tokens.leadInst === "SQUARE") {
+        sigL = (Math.sin(pL) + 0.32 * Math.sin(3 * pL) + 0.14 * Math.sin(5 * pL)) * 0.30;
+        sigR = (Math.sin(pR) + 0.32 * Math.sin(3 * pR) + 0.14 * Math.sin(5 * pR)) * 0.30;
+        env = Math.exp(-t * 11);
+      } else if (tokens.leadInst === "SAW") {
+        sigL = Math.tanh(sawWave(pL) * 1.65) * 0.34;
+        sigR = Math.tanh(sawWave(pR) * 1.65) * 0.34;
+        env = Math.min(1, t / 0.008) * Math.exp(-t * (2.8 / Math.max(playDur, 0.2)));
+      } else if (tokens.leadInst === "VIB_SINE") {
+        sigL = (Math.sin(pL) + 0.18 * Math.sin(2 * pL) + 0.06 * triWave(pL)) * 0.30;
+        sigR = (Math.sin(pR) + 0.18 * Math.sin(2 * pR) + 0.06 * triWave(pR)) * 0.30;
+        let fade = Math.min(0.045, playDur / 3);
+        env = t < fade ? t / fade : (t > playDur - fade ? (playDur - t) / fade : 1);
+      } else if (tokens.leadInst === "CELESTA") {
+        sigL = (Math.sin(pL) + 0.15 * Math.sin(2 * pL) + 0.14 * Math.sin(4 * pL)) * 0.30;
+        sigR = (Math.sin(pR) + 0.15 * Math.sin(2 * pR) + 0.24 * Math.sin(4 * pR)) * 0.30;
+        env = Math.min(1, t / 0.012) * Math.exp(-t * 2.4);
       }
-      prevEnd = e.startSec + e.durSec;
-    });
-  } else if (emotion === "sad") {
-    events.forEach(e => {
-      let idx = Math.floor(e.startSec * SR);
-      let numSamples = Math.floor(SR * e.durSec);
-      let freq = midiToFreq(e.midi);
-      let fade = Math.min(Math.floor(SR * 0.03), Math.floor(numSamples / 4));
-      let pL = 0, pR = 0;
+      left[idx + s] += sigL * env * dynGain;
+      right[idx + s] += sigR * env * dynGain;
+    }
+    prevEnd = e.startSec + e.durSec;
+  });
 
-      for (let s = 0; s < numSamples && idx + s < totalSamples; s++) {
-        let t = s / SR;
-        let vib = 0.004 * Math.min(1.0, Math.max(0.0, (t - 0.2) / Math.max(1e-4, e.durSec)));
-        let curFL = freq * (1.0 + vib * Math.sin(2 * Math.PI * 5.0 * t));
-        let curFR = freq * (1.0 + vib * Math.sin(2 * Math.PI * 5.0 * t + Math.PI / 2));
-        pL += (2 * Math.PI * curFL) / SR;
-        pR += (2 * Math.PI * curFR) / SR;
-
-        let sigL = (Math.sin(pL) + 0.20 * Math.sin(2 * pL)) * 0.32;
-        let sigR = (Math.sin(pR) + 0.20 * Math.sin(2 * pR)) * 0.32;
-
-        let env = 1.0;
-        if (s < fade && fade > 0) env = s / fade;
-        else if (s > numSamples - fade && fade > 0) env = (numSamples - s) / fade;
-
-        left[idx + s] += sigL * env;
-        right[idx + s] += sigR * env;
-      }
-    });
-  } else if (emotion === "peace") {
-    events.forEach(e => {
-      let idx = Math.floor(e.startSec * SR);
-      let numSamples = Math.floor(SR * e.durSec * 1.5);
-      let freq = midiToFreq(e.midi);
-
-      for (let s = 0; s < numSamples && idx + s < totalSamples; s++) {
-        let t = s / SR;
-        let sigL = (Math.sin(2 * Math.PI * freq * t) + 0.12 * Math.sin(2 * Math.PI * 4 * freq * t)) * 0.35;
-        let sigR = (Math.sin(2 * Math.PI * (freq * 1.001) * t) + 0.22 * Math.sin(2 * Math.PI * 4 * freq * t)) * 0.35;
-        let env = Math.exp(-t * 2.8);
-        left[idx + s] += sigL * env;
-        right[idx + s] += sigR * env;
-      }
-    });
+  if (tokens.space === "PING_PONG") applyPingPongDelay(left, right, 45 / scaledBpm, 0.32, 0.22);
+  else if (tokens.space === "CATHEDRAL") applySchroederReverb(left, right, 0.45, 0.84);
+  else if (tokens.space === "SHIMMER") {
+    applyPingPongDelay(left, right, 60 / scaledBpm, 0.42, 0.28);
+    applySchroederReverb(left, right, 0.38, 0.80);
   }
 
   let maxVal = 0.0001;
   for (let i = 0; i < totalSamples; i++) {
-    let aL = Math.abs(left[i]);
-    let aR = Math.abs(right[i]);
-    if (aL > maxVal) maxVal = aL;
-    if (aR > maxVal) maxVal = aR;
+    let a = Math.max(Math.abs(left[i]), Math.abs(right[i]));
+    if (a > maxVal) maxVal = a;
   }
-  let scaleFactor = 0.85 / maxVal;
-  for (let i = 0; i < totalSamples; i++) {
-    left[i] *= scaleFactor;
-    right[i] *= scaleFactor;
-  }
-
+  const norm = 0.88 / maxVal;
+  for (let i = 0; i < totalSamples; i++) { left[i] *= norm; right[i] *= norm; }
   return { left, right, totalSamples };
 }
 
-function renderCurrentEmotion() {
-  if (!parsedMelody.length) return;
-  const targetDuration = 30.0;
-  let tScale = 1.0;
-  if (currentEmotion === "joy") tScale = 1.35;
-  else if (currentEmotion === "boss") tScale = 1.25;
-  else if (currentEmotion === "sad") tScale = 0.65;
-  else if (currentEmotion === "peace") tScale = 0.72;
-
-  let scaledBpm = baseBpm * tScale;
-  let events = loopMelody(parsedMelody, targetDuration, tScale);
-  let audioData = renderEmotionAudio(events, currentEmotion, targetDuration, tScale, scaledBpm);
-
-  if (!audioCtx) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+// ==========================================
+// 5. Piano Roll 与立体声示波器可视化
+// ==========================================
+function drawPianoRoll(events, currentSec, tokens) {
+  const canvas = document.getElementById("pianoRollCanvas");
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (canvas.width !== rect.width * dpr || canvas.height !== rect.height * dpr) {
+    canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
   }
-  currentBuffer = audioCtx.createBuffer(2, audioData.totalSamples, SR);
-  currentBuffer.getChannelData(0).set(audioData.left);
-  currentBuffer.getChannelData(1).set(audioData.right);
+  const ctx = canvas.getContext("2d");
+  ctx.save(); ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height;
+  ctx.fillStyle = "#060911"; ctx.fillRect(0, 0, W, H);
 
-  dspParams.innerText = `采样率: 22050 Hz | BPM: ${Math.round(scaledBpm)} (${tScale}x)`;
-  trackStatus.innerText = `当前情绪: ${currentEmotion.toUpperCase()} (音符数: ${parsedMelody.length})`;
+  const minMidi = 48, maxMidi = 84, range = maxMidi - minMidi;
+  const noteH = Math.max(5, H / range);
+
+  ctx.strokeStyle = "rgba(51,65,85,0.28)";
+  for (let m = minMidi; m <= maxMidi; m += 12) {
+    const y = H - ((m - minMidi) / range) * H;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  const windowSec = 6.0, playheadX = W * 0.25, pxPerSec = W / windowSec;
+  const colors = { MAJOR: "#10b981", PHRYGIAN: "#ef4444", NAT_MINOR: "#818cf8", DORIAN: "#f59e0b" };
+  const baseColor = colors[tokens.mode] || "#38bdf8";
+
+  for (let e of events) {
+    if (e.startSec + e.durSec < currentSec - 1.5 || e.startSec > currentSec + 4.5) continue;
+    const dispMidi = Math.max(minMidi, Math.min(maxMidi, e.midi + (tokens.oct || 0) * 12));
+    const x = playheadX + (e.startSec - currentSec) * pxPerSec;
+    const w = Math.max(4, e.durSec * pxPerSec - 2);
+    const y = H - ((dispMidi - minMidi) / range) * H - noteH / 2;
+    const active = currentSec >= e.startSec && currentSec <= e.startSec + e.durSec;
+
+    ctx.fillStyle = active ? "#ffffff" : baseColor;
+    ctx.globalAlpha = active ? 1.0 : 0.72;
+    ctx.beginPath(); ctx.roundRect(x, y, w, noteH, 3); ctx.fill();
+  }
+
+  ctx.globalAlpha = 0.9; ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(playheadX, 0); ctx.lineTo(playheadX, H); ctx.stroke();
+  ctx.restore();
 }
 
-async function loadMidiFile(filename) {
-  trackStatus.innerHTML = `<span class="loading-spin">⏳</span> 正在读取 midi_files/${filename}...`;
-  try {
-    const relativePath = "midi_files/" + filename;
-    const res = await fetch(relativePath);
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const ab = await res.arrayBuffer();
-    const midi = new Midi(ab);
-    const extracted = extractSkylineFromMidi(midi);
-    parsedMelody = extracted.skyline;
-    baseBpm = extracted.bpm || 120.0;
-    renderCurrentEmotion();
-    trackStatus.innerText = `已载入: ${filename}`;
-  } catch (err) {
-    trackStatus.innerText = `加载失败: 无法访问 midi_files/${filename}`;
-    console.error(err);
+function drawOscilloscope() {
+  const canvas = document.getElementById("scopeCanvas");
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (canvas.width !== rect.width * dpr || canvas.height !== rect.height * dpr) {
+    canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
   }
+  const ctx = canvas.getContext("2d");
+  ctx.save(); ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height;
+  ctx.fillStyle = "#060911"; ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "rgba(51,65,85,0.35)";
+  ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+
+  if (isPlaying && analyserL && analyserR) {
+    const bufL = new Float32Array(analyserL.fftSize);
+    const bufR = new Float32Array(analyserR.fftSize);
+    analyserL.getFloatTimeDomainData(bufL);
+    analyserR.getFloatTimeDomainData(bufR);
+
+    [ { d: bufL, c: "#38bdf8" }, { d: bufR, c: "#a855f7" } ].forEach(ch => {
+      ctx.strokeStyle = ch.c; ctx.lineWidth = 1.8; ctx.beginPath();
+      for (let i = 0; i < ch.d.length; i++) {
+        let x = (i / (ch.d.length - 1)) * W;
+        let y = H / 2 - ch.d[i] * (H * 0.42);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    });
+  }
+  ctx.restore();
 }
 
-function playAudio() {
-  if (!currentBuffer) return;
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume();
-  }
-  if (isPlaying) stopAudio();
+// ==========================================
+// 6. UI 同步、播放控制与 WAV 导出
+// ==========================================
+function serializeTokens(t) {
+  return `[MODE_${t.mode}] [OCT_${t.oct >= 0 ? "+" + t.oct : t.oct}] [LEAD_${t.leadInst}] [RHYTHM_${t.bassDrum}] [TEMPO_${Number(t.tempo).toFixed(2)}x] [ARTIC_${Number(t.artic).toFixed(2)}] [DYN_${t.dynGrad}] [SPACE_${t.space}]`;
+}
 
-  sourceNode = audioCtx.createBufferSource();
-  sourceNode.buffer = currentBuffer;
-  sourceNode.connect(audioCtx.destination);
-  sourceNode.onended = () => { 
-    if (isPlaying) stopAudio();
-  };
-  sourceNode.start(0, pauseOffset);
-  startTime = audioCtx.currentTime - pauseOffset;
-  isPlaying = true;
-  playBtn.innerText = "⏸ 暂停";
+function syncUIWithTokens() {
+  document.getElementById("tokMode").value = currentTokens.mode;
+  document.getElementById("tokOct").value = String(currentTokens.oct);
+  document.getElementById("tokLead").value = currentTokens.leadInst;
+  document.getElementById("tokRhythm").value = currentTokens.bassDrum;
+  document.getElementById("tokDyn").value = currentTokens.dynGrad;
+  document.getElementById("tokSpace").value = currentTokens.space;
+  document.getElementById("tokTempo").value = currentTokens.tempo;
+  document.getElementById("tempoVal").innerText = Number(currentTokens.tempo).toFixed(2) + "x";
+  document.getElementById("tokArtic").value = currentTokens.artic;
+  document.getElementById("articVal").innerText = Number(currentTokens.artic).toFixed(2);
+  document.getElementById("tokenSequenceText").innerText = serializeTokens(currentTokens);
+}
+
+function rerenderAudio(autoPlay = false) {
+  const scaledBpm = baseBpm * currentTokens.tempo;
+  loopedEvents = loopMelody(rawSkyline, TARGET_SEC, currentTokens.tempo);
+  renderedStereo = renderTokenDrivenAudio(loopedEvents, currentTokens, TARGET_SEC, scaledBpm);
+  document.getElementById("dspParams").innerText = `采样率: ${SR} Hz | BPM: ${Math.round(scaledBpm)} (${Number(currentTokens.tempo).toFixed(2)}x) | 音符数: ${loopedEvents.length}`;
+  drawPianoRoll(loopedEvents, pauseOffset, currentTokens);
+  drawOscilloscope();
+  if (autoPlay) playAudio();
 }
 
 function stopAudio() {
-  if (sourceNode) {
-    sourceNode.stop();
-    sourceNode.disconnect();
-    sourceNode = null;
-  }
+  if (sourceNode) { try { sourceNode.stop(); } catch(e){} sourceNode.disconnect(); sourceNode = null; }
+  if (rafId) cancelAnimationFrame(rafId);
   isPlaying = false;
   pauseOffset = 0;
-  progressBar.value = 0;
-  timeBadge.innerText = "00:00 / 00:30";
-  playBtn.innerText = "▶ 播放当前情绪";
+  document.getElementById("progressBar").value = 0;
+  document.getElementById("timeBadge").innerText = `00:00 / 00:${TARGET_SEC}`;
+  document.getElementById("trackStatus").innerText = "状态: 已停止";
+  drawPianoRoll(loopedEvents, 0, currentTokens);
 }
 
-playBtn.addEventListener("click", () => {
-  if (isPlaying) {
-    pauseOffset = audioCtx.currentTime - startTime;
-    if (sourceNode) {
-      sourceNode.stop();
-      sourceNode.disconnect();
-      sourceNode = null;
-    }
-    isPlaying = false;
-    playBtn.innerText = "▶ 继续播放";
-  } else {
-    playAudio();
+function playAudio() {
+  if (!renderedStereo) return;
+  if (sourceNode) { try { sourceNode.stop(); } catch(e){} sourceNode = null; }
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR });
+  if (audioCtx.state === "suspended") audioCtx.resume();
+
+  const buf = audioCtx.createBuffer(2, renderedStereo.totalSamples, SR);
+  buf.getChannelData(0).set(renderedStereo.left);
+  buf.getChannelData(1).set(renderedStereo.right);
+
+  sourceNode = audioCtx.createBufferSource();
+  sourceNode.buffer = buf;
+
+  const splitter = audioCtx.createChannelSplitter(2);
+  analyserL = audioCtx.createAnalyser(); analyserR = audioCtx.createAnalyser();
+  analyserL.fftSize = 1024; analyserR.fftSize = 1024;
+
+  sourceNode.connect(splitter);
+  splitter.connect(analyserL, 0);
+  splitter.connect(analyserR, 1);
+  sourceNode.connect(audioCtx.destination);
+
+  playStartTime = audioCtx.currentTime - pauseOffset;
+  sourceNode.start(0, pauseOffset);
+  isPlaying = true;
+  document.getElementById("trackStatus").innerText = "状态: 正在播放...";
+
+  function tick() {
+    if (!isPlaying) return;
+    let cur = audioCtx.currentTime - playStartTime;
+    if (cur >= TARGET_SEC) { stopAudio(); return; }
+    pauseOffset = cur;
+    document.getElementById("progressBar").value = cur;
+    let mm = String(Math.floor(cur / 60)).padStart(2, "0");
+    let ss = String(Math.floor(cur % 60)).padStart(2, "0");
+    document.getElementById("timeBadge").innerText = `${mm}:${ss} / 00:${TARGET_SEC}`;
+    drawPianoRoll(loopedEvents, cur, currentTokens);
+    drawOscilloscope();
+    rafId = requestAnimationFrame(tick);
   }
-});
+  rafId = requestAnimationFrame(tick);
+}
 
-stopBtn.addEventListener("click", stopAudio);
+function exportWav() {
+  if (!renderedStereo) return;
+  const { left, right, totalSamples } = renderedStereo;
+  const buf = new ArrayBuffer(44 + totalSamples * 4);
+  const view = new DataView(buf);
+  const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+  writeStr(0, "RIFF"); view.setUint32(4, 36 + totalSamples * 4, true); writeStr(8, "WAVE");
+  writeStr(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+  view.setUint16(22, 2, true); view.setUint32(24, SR, true); view.setUint32(28, SR * 4, true);
+  view.setUint16(32, 4, true); view.setUint16(34, 16, true);
+  writeStr(36, "data"); view.setUint32(40, totalSamples * 4, true);
 
-progressBar.addEventListener("input", (e) => {
-  pauseOffset = parseFloat(e.target.value);
-  if (isPlaying) {
-    playAudio();
-  } else {
-    let m = Math.floor(pauseOffset / 60).toString().padStart(2, '0');
-    let s = Math.floor(pauseOffset % 60).toString().padStart(2, '0');
-    timeBadge.innerText = `${m}:${s} / 00:30`;
+  let off = 44;
+  for (let i = 0; i < totalSamples; i++) {
+    view.setInt16(off, Math.max(-1, Math.min(1, left[i])) * 0x7FFF, true); off += 2;
+    view.setInt16(off, Math.max(-1, Math.min(1, right[i])) * 0x7FFF, true); off += 2;
   }
-});
-
-trackSelect.addEventListener("change", (e) => {
-  stopAudio();
-  loadMidiFile(e.target.value);
-});
-
-// 导出 16-Bit 立体声 WAV
-exportBtn.addEventListener("click", () => {
-  if (!currentBuffer) return;
-  const left = currentBuffer.getChannelData(0);
-  const right = currentBuffer.getChannelData(1);
-  const numSamples = left.length;
-
-  const buffer = new ArrayBuffer(44 + numSamples * 4);
-  const view = new DataView(buffer);
-
-  function writeString(offset, str) {
-    for (let i = 0; i < str.length; i++) {
-      view.setUint8(offset + i, str.charCodeAt(i));
-    }
-  }
-
-  writeString(0, 'RIFF');
-  view.setUint32(4, 36 + numSamples * 4, true);
-  writeString(8, 'WAVE');
-  writeString(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 2, true);
-  view.setUint32(24, SR, true);
-  view.setUint32(28, SR * 4, true);
-  view.setUint16(32, 4, true);
-  view.setUint16(34, 16, true);
-  writeString(36, 'data');
-  view.setUint32(40, numSamples * 4, true);
-
-  let offset = 44;
-  for (let i = 0; i < numSamples; i++) {
-    let sL = Math.max(-1, Math.min(1, left[i])) * 32767;
-    let sR = Math.max(-1, Math.min(1, right[i])) * 32767;
-    view.setInt16(offset, sL, true);
-    view.setInt16(offset + 2, sR, true);
-    offset += 4;
-  }
-
-  const blob = new Blob([view], { type: 'audio/wav' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${currentEmotion}_${trackSelect.value.replace('.mid', '')}.wav`;
+  const blob = new Blob([view], { type: "audio/wav" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `dynamode_${currentTokens.mode}_${currentTokens.leadInst}.wav`;
   a.click();
-  URL.revokeObjectURL(url);
+}
+
+// ==========================================
+// 7. 事件绑定与初始化
+// ==========================================
+document.getElementById("genBtn").addEventListener("click", () => {
+  const txt = document.getElementById("promptInput").value;
+  currentTokens = textToControlTokensAdvanced(txt);
+  rawSkyline = generateStructuredMelody(txt, currentTokens);
+  baseBpm = 120;
+  syncUIWithTokens();
+  rerenderAudio(true);
 });
 
-// 双通道示波器绘制与进度刷新
-function drawViz() {
-  requestAnimationFrame(drawViz);
-  const w = scopeCanvas.width = scopeCanvas.clientWidth;
-  const h = scopeCanvas.height = scopeCanvas.clientHeight;
-  ctx2d.fillStyle = "#060911";
-  ctx2d.fillRect(0, 0, w, h);
-
-  if (isPlaying && audioCtx) {
-    let currentT = audioCtx.currentTime - startTime;
-    if (currentT >= 30.0) {
-      stopAudio();
-      return;
-    }
-    progressBar.value = currentT;
-    let m = Math.floor(currentT / 60).toString().padStart(2, '0');
-    let s = Math.floor(currentT % 60).toString().padStart(2, '0');
-    timeBadge.innerText = `${m}:${s} / 00:30`;
-  }
-
-  if (!isPlaying || !currentBuffer) {
-    ctx2d.strokeStyle = "#1e293b";
-    ctx2d.beginPath();
-    ctx2d.moveTo(0, h / 2);
-    ctx2d.lineTo(w, h / 2);
-    ctx2d.stroke();
+document.getElementById("midiFileInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file || typeof Midi === "undefined") {
+    alert("MIDI 解析库未加载，请检查网络或使用纯文本生成功能。");
     return;
   }
-
-  const left = currentBuffer.getChannelData(0);
-  const right = currentBuffer.getChannelData(1);
-  let playHead = Math.floor((audioCtx.currentTime - startTime) * SR);
-  let sliceLen = Math.floor(SR * 0.05);
-  let startIdx = Math.max(0, playHead);
-
-  // 左声道波形
-  ctx2d.lineWidth = 1.5;
-  ctx2d.strokeStyle = currentEmotion === "joy" ? "#10b981" : (currentEmotion === "boss" ? "#ef4444" : (currentEmotion === "sad" ? "#818cf8" : "#f59e0b"));
-  ctx2d.beginPath();
-  for (let i = 0; i < w; i++) {
-    let sIdx = startIdx + Math.floor((i / w) * sliceLen);
-    let val = sIdx < left.length ? left[sIdx] : 0;
-    let y = (h * 0.45) + val * (h * 0.4);
-    if (i === 0) ctx2d.moveTo(i, y);
-    else ctx2d.lineTo(i, y);
-  }
-  ctx2d.stroke();
-
-  // 右声道波形 (白色微弱叠底，展现立体声相位差)
-  ctx2d.lineWidth = 1.0;
-  ctx2d.strokeStyle = "rgba(255, 255, 255, 0.35)";
-  ctx2d.beginPath();
-  for (let i = 0; i < w; i++) {
-    let sIdx = startIdx + Math.floor((i / w) * sliceLen);
-    let val = sIdx < right.length ? right[sIdx] : 0;
-    let y = (h * 0.55) + val * (h * 0.4);
-    if (i === 0) ctx2d.moveTo(i, y);
-    else ctx2d.lineTo(i, y);
-  }
-  ctx2d.stroke();
-}
-drawViz();
-
-// 初始化自动载入第一首
-window.addEventListener("DOMContentLoaded", () => {
-  loadMidiFile(trackSelect.value);
+  const arr = await file.arrayBuffer();
+  const midi = new Midi(arr);
+  const res = extractSkylineFromMidi(midi);
+  rawSkyline = res.skyline;
+  baseBpm = res.bpm;
+  document.getElementById("trackStatus").innerText = `已加载 MIDI: ${file.name}`;
+  rerenderAudio(true);
 });
+
+document.querySelectorAll(".emotion-card").forEach(card => {
+  card.addEventListener("click", () => {
+    document.querySelectorAll(".emotion-card").forEach(c => c.classList.remove("active"));
+    card.classList.add("active");
+    currentTokens = { ...currentTokens, ...EMOTION_TOKEN_PRESETS[card.dataset.emo] };
+    syncUIWithTokens();
+    rerenderAudio(isPlaying);
+  });
+});
+
+["tokMode", "tokOct", "tokLead", "tokRhythm", "tokDyn", "tokSpace", "tokTempo", "tokArtic"].forEach(id => {
+  document.getElementById(id).addEventListener("input", () => {
+    currentTokens.mode = document.getElementById("tokMode").value;
+    currentTokens.oct = parseInt(document.getElementById("tokOct").value, 10);
+    currentTokens.leadInst = document.getElementById("tokLead").value;
+    currentTokens.bassDrum = document.getElementById("tokRhythm").value;
+    currentTokens.dynGrad = document.getElementById("tokDyn").value;
+    currentTokens.space = document.getElementById("tokSpace").value;
+    currentTokens.tempo = parseFloat(document.getElementById("tokTempo").value);
+    currentTokens.artic = parseFloat(document.getElementById("tokArtic").value);
+    syncUIWithTokens();
+    rerenderAudio(isPlaying);
+  });
+});
+
+document.getElementById("playBtn").addEventListener("click", () => playAudio());
+document.getElementById("stopBtn").addEventListener("click", () => stopAudio());
+document.getElementById("exportBtn").addEventListener("click", () => exportWav());
+document.getElementById("copyTokenBtn").addEventListener("click", () => {
+  navigator.clipboard.writeText(serializeTokens(currentTokens));
+  document.getElementById("copyTokenBtn").innerText = "已复制!";
+  setTimeout(() => document.getElementById("copyTokenBtn").innerText = "复制 Tokens", 1200);
+});
+
+// 初始化默认旋律
+rawSkyline = generateStructuredMelody(document.getElementById("promptInput").value, currentTokens);
+syncUIWithTokens();
+rerenderAudio(false);
 </script>
 </body>
 </html>
