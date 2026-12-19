@@ -3,22 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DynaMode Studio — 2D Valence-Arousal 可控音乐情绪引擎</title>
+  <title>DynaMode Studio — 莫兰迪 2D Valence-Arousal 可控音乐情绪引擎</title>
   <script src="https://unpkg.com/@tonejs/midi@2.0.28/build/Midi.js"></script>
   <style>
     :root {
-      --bg-dark: #060913;
-      --card-bg: rgba(15, 23, 42, 0.82);
-      --border-color: rgba(51, 65, 85, 0.65);
-      --text-main: #f1f5f9;
-      --text-muted: #94a3b8;
-      --accent-cyan: #38bdf8;
+      --bg-dark: #0f1218;
+      --card-bg: rgba(24, 29, 38, 0.85);
+      --border-color: rgba(148, 163, 184, 0.18);
+      --text-main: #e6e8ec;
+      --text-muted: #98a1b0;
+      --accent-morandi: #a8b5c7;
+      --accent-star: #e9d8a6;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      background: radial-gradient(circle at 50% 0%, #172554 0%, var(--bg-dark) 70%);
+      background: radial-gradient(circle at 50% 0%, #1d2330 0%, var(--bg-dark) 75%);
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       min-height: 100vh;
@@ -27,23 +28,23 @@
       justify-content: center;
     }
 
-    .container { width: 100%; max-width: 1200px; display: flex; flex-direction: column; gap: 16px; }
+    .container { width: 100%; max-width: 1180px; display: flex; flex-direction: column; gap: 16px; }
 
     header { text-align: center; }
     header h1 {
-      font-size: 26px; font-weight: 800;
-      background: linear-gradient(135deg, #38bdf8 0%, #a855f7 50%, #ec4899 100%);
+      font-size: 26px; font-weight: 800; letter-spacing: 0.4px;
+      background: linear-gradient(135deg, #c4928e 0%, #d1be9c 35%, #9eb09e 70%, #939bb5 100%);
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
       margin-bottom: 4px;
     }
     header p { color: var(--text-muted); font-size: 13.5px; }
 
     .token-bar {
-      background: rgba(6, 9, 17, 0.9);
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(15, 18, 24, 0.9);
+      border: 1px solid rgba(158, 176, 158, 0.3);
       border-radius: 10px; padding: 10px 14px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px; color: #7dd3fc;
+      font-size: 12px; color: #c7d2c7;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       overflow-x: auto;
     }
@@ -57,55 +58,53 @@
       border: 1px solid var(--border-color);
       border-radius: 16px; padding: 18px;
       backdrop-filter: blur(16px);
-      display: flex; flex-direction: column; gap: 12px;
+      display: flex; flex-direction: column; gap: 13px;
     }
 
     .card-title {
-      font-size: 12.5px; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.7px; color: var(--accent-cyan);
+      font-size: 12px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--accent-morandi);
       display: flex; align-items: center; justify-content: space-between;
     }
 
-    select, input[type="text"], input[type="range"] {
-      background: #0f172a; border: 1px solid var(--border-color);
-      color: var(--text-main); padding: 8px 10px;
+    select, input[type="range"] {
+      background: #141821; border: 1px solid var(--border-color);
+      color: var(--text-main); padding: 9px 10px;
       border-radius: 8px; font-size: 12.5px; outline: none;
     }
-    select:focus, input[type="text"]:focus { border-color: var(--accent-cyan); }
-    input[type="range"] { padding: 0; accent-color: var(--accent-cyan); cursor: pointer; }
-
-    .prompt-row { display: flex; gap: 8px; }
-    .prompt-row input[type="text"] { flex: 1; }
+    select:focus { border-color: #9eb09e; }
+    input[type="range"] { padding: 0; accent-color: #9eb09e; cursor: pointer; }
 
     .file-drop {
-      border: 1.5px dashed #334155; border-radius: 8px; padding: 8px;
-      text-align: center; font-size: 11.5px; color: var(--text-muted);
+      border: 1.5px dashed rgba(152, 161, 176, 0.4); border-radius: 8px; padding: 9px;
+      text-align: center; font-size: 12px; color: var(--text-muted);
       cursor: pointer; transition: all 0.2s;
     }
-    .file-drop:hover { border-color: var(--accent-cyan); color: var(--text-main); background: rgba(56, 189, 248, 0.08); }
+    .file-drop:hover { border-color: #9eb09e; color: var(--text-main); background: rgba(158, 176, 158, 0.1); }
 
     /* 2D Valence-Arousal 四宫格平面 */
     .va-wrapper {
-      display: flex; flex-direction: column; gap: 6px; align-items: center;
+      display: flex; flex-direction: column; gap: 8px; align-items: center;
     }
     #vaCanvas {
-      width: 100%; max-width: 340px; height: 240px;
-      border-radius: 12px; border: 1px solid var(--border-color);
+      width: 100%; max-width: 344px; height: 245px;
+      border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.12);
       cursor: crosshair; display: block;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
     }
     .va-info {
-      width: 100%; max-width: 340px;
+      width: 100%; max-width: 344px;
       display: flex; justify-content: space-between;
-      font-size: 11.5px; color: var(--text-muted); font-family: monospace;
+      font-size: 12px; color: var(--text-muted); font-family: monospace;
     }
 
-    .token-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .ctrl-group { display: flex; flex-direction: column; gap: 3px; }
+    .token-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .ctrl-group { display: flex; flex-direction: column; gap: 4px; }
     .ctrl-group label { font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between; }
 
     .viz-panel { display: flex; flex-direction: column; gap: 14px; }
     .scope-box {
-      width: 100%; height: 170px; background: #060911;
+      width: 100%; height: 175px; background: #0d1016;
       border: 1px solid var(--border-color); border-radius: 12px;
       overflow: hidden; position: relative;
     }
@@ -118,7 +117,7 @@
 
     .transport-bar {
       display: flex; flex-direction: column; gap: 10px;
-      background: #0f172a; padding: 14px 16px;
+      background: #141821; padding: 14px 16px;
       border-radius: 12px; border: 1px solid var(--border-color);
     }
     .progress-container { display: flex; align-items: center; gap: 10px; }
@@ -131,13 +130,13 @@
       font-size: 12.5px; font-weight: 700; cursor: pointer;
       display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s;
     }
-    .btn-primary { background: var(--accent-cyan); color: #060913; }
-    .btn-primary:hover { filter: brightness(1.1); }
-    .btn-orig { background: #334155; color: #f8fafc; border: 1px solid #475569; }
-    .btn-orig.active { background: #f59e0b; color: #060913; border-color: #f59e0b; }
-    .btn-outline { background: #1e293b; color: var(--text-main); }
-    .btn-outline:hover { background: #334155; }
-    .btn-export { margin-left: auto; background: #10b981; color: #064e3b; }
+    .btn-primary { background: #9eb09e; color: #121712; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-orig { background: #232a36; color: #d8dee9; border: 1px solid rgba(152, 161, 176, 0.25); }
+    .btn-orig.active { background: #d1be9c; color: #262015; border-color: #d1be9c; }
+    .btn-outline { background: #232a36; color: var(--text-main); }
+    .btn-outline:hover { background: #2e3746; }
+    .btn-export { margin-left: auto; background: #939bb5; color: #141720; }
 
     .info-footer {
       font-size: 12px; color: var(--text-muted);
@@ -150,11 +149,11 @@
   <div class="container">
     <header>
       <h1>DynaMode Studio</h1>
-      <p>2D Valence–Arousal 四宫格情感平面 · 经典游戏 MIDI 曲库 · 原版 A/B 对比 · 可控 Token 实时合成</p>
+      <p>莫兰迪 2D Valence–Arousal 情感平面 · 经典游戏 MIDI 曲库 · 原版 A/B 对比 · 可控 Token 实时合成</p>
     </header>
 
     <div class="token-bar">
-      <span id="tokenSequenceText">[ORIGINAL_MODE] [BPM_120]</span>
+      <span id="tokenSequenceText">[MODE_MAJOR] [OCT_0] [LEAD_SQUARE] [RHYTHM_NES_POP] [TEMPO_1.30x] [ARTIC_0.85] [DYN_PUNCHY] [SPACE_PING_PONG]</span>
       <button class="btn btn-outline" id="copyTokenBtn" style="padding: 4px 10px; font-size: 11px;">复制 Tokens</button>
     </div>
 
@@ -162,7 +161,7 @@
       <!-- 左侧面板 -->
       <div class="card">
         <div class="card-title">
-          <span>1. 曲库选择 / 上传 MIDI / 文本生成</span>
+          <span>1. 曲库选择 / 上传 MIDI</span>
         </div>
 
         <select id="repoMidiSelect">
@@ -186,23 +185,18 @@
           <button class="btn btn-orig" id="origModeBtn">🎧 原版模式 (Original)</button>
         </div>
 
-        <div class="prompt-row">
-          <input type="text" id="promptInput" value="heroic rising 8-bit victory theme" placeholder="或输入文本生成新旋律..." />
-          <button class="btn btn-primary" id="genBtn" style="padding: 0 12px;">生成</button>
-        </div>
-
-        <div class="card-title" style="margin-top: 2px;">
-          <span>2. 2D Valence–Arousal 情感平面 (点击或拖动)</span>
+        <div class="card-title" style="margin-top: 4px;">
+          <span>2. 2D Valence–Arousal 情感平面 (点击或拖动 ⭐)</span>
         </div>
         <div class="va-wrapper">
-          <canvas id="vaCanvas" width="340" height="240"></canvas>
+          <canvas id="vaCanvas" width="344" height="245"></canvas>
           <div class="va-info">
-            <span id="vaCoordText">V: +0.70, A: +0.70</span>
-            <span id="vaLabelText" style="color:#38bdf8;font-weight:700;">Joy / Happy</span>
+            <span id="vaCoordText">V: +0.50, A: +0.35</span>
+            <span id="vaLabelText" style="color:#d1be9c;font-weight:700;">Joy / Happy</span>
           </div>
         </div>
 
-        <div class="card-title" style="margin-top: 2px;">3. 精细控制变量 (Control Tokens)</div>
+        <div class="card-title" style="margin-top: 4px;">3. 精细控制变量 (Control Tokens)</div>
         <div class="token-controls">
           <div class="ctrl-group">
             <label>[MODE] 调式</label>
@@ -272,13 +266,13 @@
       <div class="card viz-panel">
         <div class="card-title">📊 象征钢琴卷帘与实时声场示波器</div>
 
-        <div class="scope-box" style="height: 210px;">
+        <div class="scope-box" style="height: 215px;">
           <span class="scope-tag">Symbolic Piano Roll (Melody Skyline)</span>
           <canvas id="pianoRollCanvas"></canvas>
         </div>
 
         <div class="scope-box" style="height: 175px;">
-          <span class="scope-tag">Stereo Waveform Oscilloscope (L: Cyan / R: Purple)</span>
+          <span class="scope-tag">Stereo Waveform Oscilloscope (L: Sage / R: Dusty Blue)</span>
           <canvas id="scopeCanvas"></canvas>
         </div>
 
@@ -295,7 +289,7 @@
         </div>
 
         <div class="info-footer">
-          <span id="trackStatus">状态: 准备就绪</span>
+          <span id="trackStatus">状态: 请从左侧选择 MIDI 曲目或上传本地文件</span>
           <span id="dspParams">采样率: 44100 Hz | 音符数: 0</span>
         </div>
       </div>
@@ -307,7 +301,7 @@ const SR = 44100;
 const TARGET_SEC = 24;
 
 let isOriginalMode = false;
-let vaState = { v: 0.7, a: 0.7 }; // Valence (-1..1), Arousal (-1..1)
+let vaState = { v: 0.50, a: 0.35 };
 
 let currentTokens = {
   mode: "MAJOR", oct: 0, leadInst: "SQUARE", bassDrum: "NES_POP",
@@ -323,18 +317,34 @@ let audioCtx = null, sourceNode = null, analyserL = null, analyserR = null;
 let isPlaying = false, playStartTime = 0, pauseOffset = 0, rafId = null;
 
 // ==========================================
-// 1. 2D Valence-Arousal 四宫格交互平面
+// 1. 莫兰迪色系 2D Valence-Arousal 四宫格 (单星星指针)
 // ==========================================
 const VA_LABELS = [
-  { name: "Excited",    v:  0.65, a:  0.75 },
-  { name: "Joy / Happy",v:  0.50, a:  0.35 },
-  { name: "Angry",      v: -0.65, a:  0.75 },
-  { name: "Tense / Boss",v:-0.50, a:  0.35 },
-  { name: "Sad",        v: -0.65, a: -0.45 },
-  { name: "Lonely",     v: -0.45, a: -0.75 },
-  { name: "Calm",       v:  0.50, a: -0.40 },
-  { name: "Peaceful",   v:  0.65, a: -0.75 }
+  { name: "Excited",      v:  0.65, a:  0.72 },
+  { name: "Joy / Happy",  v:  0.50, a:  0.32 },
+  { name: "Angry",        v: -0.65, a:  0.72 },
+  { name: "Tense / Boss", v: -0.50, a:  0.32 },
+  { name: "Sad",          v: -0.62, a: -0.40 },
+  { name: "Lonely",       v: -0.45, a: -0.72 },
+  { name: "Calm",         v:  0.50, a: -0.38 },
+  { name: "Peaceful",     v:  0.64, a: -0.72 }
 ];
+
+// 绘制五角星
+function drawStar(ctx, cx, cy, spikes, outerRadius, innerRadius) {
+  let rot = (Math.PI / 2) * 3;
+  let step = Math.PI / spikes;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - outerRadius);
+  for (let i = 0; i < spikes; i++) {
+    ctx.lineTo(cx + Math.cos(rot) * outerRadius, cy + Math.sin(rot) * outerRadius);
+    rot += step;
+    ctx.lineTo(cx + Math.cos(rot) * innerRadius, cy + Math.sin(rot) * innerRadius);
+    rot += step;
+  }
+  ctx.lineTo(cx, cy - outerRadius);
+  ctx.closePath();
+}
 
 function drawVAPlane() {
   const canvas = document.getElementById("vaCanvas");
@@ -342,56 +352,59 @@ function drawVAPlane() {
   const W = canvas.width, H = canvas.height;
   const cx = W / 2, cy = H / 2;
 
-  // 四象限柔和背景色
-  ctx.fillStyle = "rgba(239, 68, 68, 0.16)";  ctx.fillRect(0, 0, cx, cy);      // Q2: Angry/Tense
-  ctx.fillStyle = "rgba(16, 185, 129, 0.16)"; ctx.fillRect(cx, 0, cx, cy);     // Q1: Happy/Joy
-  ctx.fillStyle = "rgba(129, 140, 248, 0.16)";ctx.fillRect(0, cy, cx, cy);     // Q3: Sad/Lonely
-  ctx.fillStyle = "rgba(245, 158, 11, 0.16)"; ctx.fillRect(cx, cy, cx, cy);    // Q4: Calm/Peaceful
+  // 关键修复：每次重绘前先完全清空画布，避免旧指针残留
+  ctx.clearRect(0, 0, W, H);
 
-  // 十字坐标轴
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.5)";
+  // 莫兰迪四宫格实心柔和配色
+  ctx.fillStyle = "#C4928E"; ctx.fillRect(0, 0, cx, cy);      // Q2: 干枯玫瑰灰粉 (Angry/Tense)
+  ctx.fillStyle = "#9EB09E"; ctx.fillRect(cx, 0, cx, cy);     // Q1: 豆沙灰绿 (Happy/Excited)
+  ctx.fillStyle = "#939BB5"; ctx.fillRect(0, cy, cx, cy);     // Q3: 雾霾蓝紫 (Sad/Lonely)
+  ctx.fillStyle = "#D1BE9C"; ctx.fillRect(cx, cy, cx, cy);    // Q4: 暖燕麦米杏 (Calm/Peaceful)
+
+  // 极细柔和十字分割线
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(0, cy); ctx.lineTo(W, cy);
   ctx.moveTo(cx, 0); ctx.lineTo(cx, H);
   ctx.stroke();
 
-  // 轴标题
-  ctx.fillStyle = "rgba(203, 213, 225, 0.7)";
-  ctx.font = "11px sans-serif";
+  // 轴标签
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.font = "600 11px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("High Arousal (激烈)", cx, 14);
-  ctx.fillText("Low Arousal (平静)", cx, H - 6);
+  ctx.fillText("High Arousal (激烈)", cx, 15);
+  ctx.fillText("Low Arousal (平静)", cx, H - 7);
   ctx.textAlign = "left";
-  ctx.fillText("Negative", 6, cy - 6);
+  ctx.fillText("Negative", 8, cy - 7);
   ctx.textAlign = "right";
-  ctx.fillText("Positive", W - 6, cy - 6);
+  ctx.fillText("Positive", W - 8, cy - 7);
 
-  // 情绪标签点
-  ctx.font = "11px sans-serif";
+  // 情绪词标注
+  ctx.font = "600 12px sans-serif";
   ctx.textAlign = "center";
   for (let lbl of VA_LABELS) {
-    const lx = cx + lbl.v * (cx - 24);
-    const ly = cy - lbl.a * (cy - 24);
-    ctx.fillStyle = "rgba(241, 245, 249, 0.75)";
+    const lx = cx + lbl.v * (cx - 26);
+    const ly = cy - lbl.a * (cy - 26);
+    ctx.fillStyle = "rgba(30, 35, 45, 0.72)";
     ctx.fillText(lbl.name, lx, ly + 4);
   }
 
-  // 当前激活指针
+  // 唯一的一颗星星指针
   if (!isOriginalMode) {
-    const px = cx + vaState.v * (cx - 10);
-    const py = cy - vaState.a * (cy - 10);
-    ctx.beginPath();
-    ctx.arc(px, py, 9, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+    const px = cx + vaState.v * (cx - 14);
+    const py = cy - vaState.a * (cy - 14);
+
+    ctx.save();
+    ctx.shadowColor = "rgba(255, 248, 220, 0.9)";
+    ctx.shadowBlur = 10;
+    drawStar(ctx, px, py, 5, 11, 5);
+    ctx.fillStyle = "#FFF8E1";
     ctx.fill();
-    ctx.beginPath();
-    ctx.arc(px, py, 5, 0, Math.PI * 2);
-    ctx.fillStyle = "#38bdf8";
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2;
-    ctx.fill();
+    ctx.strokeStyle = "#4A4E59";
+    ctx.lineWidth = 1.4;
     ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -413,7 +426,6 @@ function mapVAToTokens(v, a) {
 
   currentTokens = { mode, oct, leadInst, bassDrum, tempo, artic, dynGrad, space };
 
-  // 找到最近的情绪标签名
   let closest = VA_LABELS[0], minDist = 99;
   for (let lbl of VA_LABELS) {
     let d = Math.hypot(v - lbl.v, a - lbl.a);
@@ -442,7 +454,7 @@ window.addEventListener("pointermove", e => { if (vaDragging) handleVAPointer(e)
 window.addEventListener("pointerup", () => { vaDragging = false; });
 
 // ==========================================
-// 2. MIDI 提取与纯规则 Text-to-Melody
+// 2. MIDI 提取与默认示例旋律
 // ==========================================
 function extractSkylineFromMidi(midi) {
   let bpm = midi.header.tempos && midi.header.tempos.length ? midi.header.tempos[0].bpm : 120;
@@ -471,36 +483,9 @@ function extractSkylineFromMidi(midi) {
   return { skyline, bpm };
 }
 
-function createSeededRng(str) {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return () => { h += 0x6D2B79F5; let t = Math.imul(h ^ (h >>> 15), 1 | h); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-
-function generateStructuredMelody(promptText, mode = "MAJOR", rootMidi = 60) {
-  const rng = createSeededRng(promptText.trim() || "default");
-  const SCALES = { MAJOR:[0,2,4,5,7,9,11], NAT_MINOR:[0,2,3,5,7,8,10], PHRYGIAN:[0,1,3,5,7,8,10], DORIAN:[0,2,3,5,7,9,10] };
-  const scale = SCALES[mode] || SCALES.MAJOR;
-  const rhythm = [0.5, 0.5, 1.0, 0.5, 0.5, 1.0];
-  let degs = [0, 2, 4, 3, 2, 0].map(d => d + (rng() > 0.5 ? 0 : 1));
-  const chords = [0, 3, 4, 0, 0, 5, 4, 0];
-  const shifts = [0, 2, 3, 0, 4, 2, 1, 0];
-  let out = [], beat = 0;
-  for (let bar = 0; bar < 8; bar++) {
-    rhythm.forEach((dur, idx) => {
-      let nd = degs[idx] + shifts[bar];
-      if (bar === 3 && idx === rhythm.length - 1) nd = 4;
-      if (bar === 7 && idx === rhythm.length - 1) nd = 0;
-      nd = Math.max(-2, Math.min(9, nd));
-      out.push({
-        time: beat * 0.5, duration: dur * 0.46,
-        midi: rootMidi + Math.floor(nd / 7) * 12 + scale[((nd % 7) + 7) % 7],
-        bassMidi: rootMidi - 24 + scale[chords[bar] % 7]
-      });
-      beat += dur;
-    });
-  }
-  return out;
+function getDefaultDemoMelody() {
+  const notes = [60, 64, 67, 72, 71, 67, 64, 62, 65, 69, 72, 74, 72, 69, 67, 60];
+  return notes.map((m, i) => ({ time: i * 0.35, duration: 0.30, midi: m, bassMidi: m - 24 }));
 }
 
 function loopMelody(melody, targetSec, tScale) {
@@ -530,7 +515,6 @@ function estimateRootKey(events) {
   const w = new Float32Array(12);
   for (let e of events) w[e.midi % 12] += e.durSec;
   let best = 0, max = -1;
-  [0,2,4,5,7,9,11].forEach(() => {});
   for (let r = 0; r < 12; r++) {
     let sc = [0,2,4,5,7,9,11].reduce((a, iv) => a + w[(r + iv) % 12], 0);
     if (sc > max) { max = sc; best = r; }
@@ -539,7 +523,7 @@ function estimateRootKey(events) {
 }
 
 function applyModalToken(m, root, mode, oct, isBass = false) {
-  if (isOriginalMode) return m; // 原版模式完全不动音高！
+  if (isOriginalMode) return m;
   let rel = ((m - root) % 12 + 12) % 12, sh = m;
   if (mode === "NAT_MINOR" && (rel === 4 || rel === 9 || rel === 11)) sh -= 1;
   else if (mode === "PHRYGIAN" && (rel === 2 || rel === 4 || rel === 9 || rel === 11)) sh -= 1;
@@ -615,7 +599,6 @@ function renderAudio(events, tokens, targetSec, scaledBpm) {
       else if (tokens.dynGrad === "DIMINUENDO") dyn = 1.15 - 0.55 * prog;
     }
 
-    // 低音与鼓
     if (activeRhythm !== "NONE" && (e.startSec - prevEnd > 0.08 || e.durSec >= 0.25 || i % 2 === 0)) {
       let bf = midiToFreq(applyModalToken(e.bassMidi, rootKey, tokens.mode, tokens.oct, true));
       let kick = activeRhythm === "NES_POP" ? popKick : kick808;
@@ -635,7 +618,6 @@ function renderAudio(events, tokens, targetSec, scaledBpm) {
       }
     }
 
-    // 主奏
     let freq = midiToFreq(applyModalToken(e.midi, rootKey, tokens.mode, tokens.oct, false));
     let playDur = e.durSec * activeArtic;
     if (activeLead === "SQUARE") playDur = Math.min(playDur, 0.26);
@@ -695,7 +677,7 @@ function renderAudio(events, tokens, targetSec, scaledBpm) {
 }
 
 // ==========================================
-// 4. 可视化 (Piano Roll & Scope)
+// 4. 可视化 (莫兰迪配色 Piano Roll & Scope)
 // ==========================================
 function drawPianoRoll(events, curSec) {
   const c = document.getElementById("pianoRollCanvas");
@@ -703,10 +685,10 @@ function drawPianoRoll(events, curSec) {
   if (c.width !== rect.width * dpr || c.height !== rect.height * dpr) { c.width = rect.width * dpr; c.height = rect.height * dpr; }
   const ctx = c.getContext("2d"); ctx.save(); ctx.scale(dpr, dpr);
   const W = rect.width, H = rect.height;
-  ctx.fillStyle = "#060911"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#0d1016"; ctx.fillRect(0, 0, W, H);
   const minM = 48, maxM = 84, range = maxM - minM, nH = Math.max(5, H / range);
   const pxPerSec = W / 6.0, playX = W * 0.25;
-  const col = isOriginalMode ? "#f59e0b" : ({ MAJOR:"#10b981", PHRYGIAN:"#ef4444", NAT_MINOR:"#818cf8", DORIAN:"#f59e0b" }[currentTokens.mode] || "#38bdf8");
+  const col = isOriginalMode ? "#d1be9c" : ({ MAJOR:"#9eb09e", PHRYGIAN:"#c4928e", NAT_MINOR:"#939bb5", DORIAN:"#d1be9c" }[currentTokens.mode] || "#9eb09e");
 
   for (let e of events) {
     if (e.startSec + e.durSec < curSec - 1.5 || e.startSec > curSec + 4.5) continue;
@@ -714,10 +696,10 @@ function drawPianoRoll(events, curSec) {
     const x = playX + (e.startSec - curSec) * pxPerSec, w = Math.max(4, e.durSec * pxPerSec - 2);
     const y = H - ((dm - minM) / range) * H - nH / 2;
     const on = curSec >= e.startSec && curSec <= e.startSec + e.durSec;
-    ctx.fillStyle = on ? "#ffffff" : col; ctx.globalAlpha = on ? 1 : 0.72;
+    ctx.fillStyle = on ? "#fff8e1" : col; ctx.globalAlpha = on ? 1 : 0.78;
     ctx.beginPath(); ctx.roundRect(x, y, w, nH, 3); ctx.fill();
   }
-  ctx.globalAlpha = 0.9; ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.5;
+  ctx.globalAlpha = 0.8; ctx.strokeStyle = "#e9d8a6"; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(playX, 0); ctx.lineTo(playX, H); ctx.stroke();
   ctx.restore();
 }
@@ -728,12 +710,12 @@ function drawScope() {
   if (c.width !== rect.width * dpr || c.height !== rect.height * dpr) { c.width = rect.width * dpr; c.height = rect.height * dpr; }
   const ctx = c.getContext("2d"); ctx.save(); ctx.scale(dpr, dpr);
   const W = rect.width, H = rect.height;
-  ctx.fillStyle = "#060911"; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "rgba(51,65,85,0.35)"; ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
+  ctx.fillStyle = "#0d1016"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(152,161,176,0.22)"; ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
   if (isPlaying && analyserL && analyserR) {
     const bL = new Float32Array(analyserL.fftSize), bR = new Float32Array(analyserR.fftSize);
     analyserL.getFloatTimeDomainData(bL); analyserR.getFloatTimeDomainData(bR);
-    [{d:bL,c:"#38bdf8"},{d:bR,c:"#a855f7"}].forEach(ch => {
+    [{d:bL,c:"#9eb09e"},{d:bR,c:"#939bb5"}].forEach(ch => {
       ctx.strokeStyle = ch.c; ctx.lineWidth = 1.8; ctx.beginPath();
       for (let i = 0; i < ch.d.length; i++) {
         let x = (i / (ch.d.length - 1)) * W, y = H/2 - ch.d[i] * (H * 0.42);
@@ -746,7 +728,7 @@ function drawScope() {
 }
 
 // ==========================================
-// 5. UI 绑定与走带
+// 5. UI 绑定、走带与自动读取 GitHub MIDI 列表
 // ==========================================
 function syncUIWithTokens() {
   document.getElementById("tokMode").value = currentTokens.mode;
@@ -815,7 +797,27 @@ function playAudio() {
   rafId = requestAnimationFrame(tick);
 }
 
-// 事件绑定
+async function loadMidiListFromGitHub() {
+  const select = document.getElementById("repoMidiSelect");
+  const apiUrl = "https://api.github.com/repos/sui-weien/Emotion_changing/contents/midi_files";
+  try {
+    const res = await fetch(apiUrl);
+    if (!res.ok) return;
+    const files = await res.json();
+    const midis = files.filter(f => /\.(mid|midi)$/i.test(f.name));
+    if (!midis.length) return;
+    select.innerHTML = `<option value="">-- 从 midi_files/ 曲库选择 (${midis.length}) --</option>`;
+    midis.forEach(f => {
+      const opt = document.createElement("option");
+      opt.value = `midi_files/${f.name}`;
+      opt.textContent = f.name.replace(/\.(mid|midi)$/i, "").replace(/_/g, " ");
+      select.appendChild(opt);
+    });
+  } catch (err) {
+    console.warn("自动读取 GitHub 列表跳过:", err.message);
+  }
+}
+
 document.getElementById("origModeBtn").addEventListener("click", () => {
   isOriginalMode = !isOriginalMode;
   document.getElementById("origModeBtn").classList.toggle("active", isOriginalMode);
@@ -837,7 +839,7 @@ document.getElementById("repoMidiSelect").addEventListener("change", async e => 
     document.getElementById("trackStatus").innerText = `已加载曲库: ${e.target.options[e.target.selectedIndex].text}`;
     rerenderAudio(true);
   } catch (err) {
-    alert("加载失败：请通过 GitHub Pages / Netlify / VS Code Live Server 运行，或使用下方「上传本地 .mid」。");
+    alert("加载失败：请通过 GitHub Pages / Netlify / VS Code Live Server 运行，或使用「上传本地 .mid」。");
   }
 });
 
@@ -847,13 +849,6 @@ document.getElementById("midiFileInput").addEventListener("change", async e => {
   const ext = extractSkylineFromMidi(midi);
   rawSkyline = ext.skyline; baseBpm = ext.bpm;
   document.getElementById("trackStatus").innerText = `已上传: ${file.name}`;
-  rerenderAudio(true);
-});
-
-document.getElementById("genBtn").addEventListener("click", () => {
-  const txt = document.getElementById("promptInput").value;
-  rawSkyline = generateStructuredMelody(txt, currentTokens.mode);
-  baseBpm = 120;
   rerenderAudio(true);
 });
 
@@ -900,36 +895,13 @@ document.getElementById("exportBtn").addEventListener("click", () => {
   a.download = isOriginalMode ? "original_midi.wav" : `dynamode_${currentTokens.mode}.wav`;
   a.click();
 });
-// 自动从 GitHub 仓库读取 midi_files/ 文件夹里的所有 MIDI
-async function loadMidiListFromGitHub() {
-  const select = document.getElementById("repoMidiSelect");
-  const apiUrl = "https://api.github.com/repos/sui-weien/Emotion_changing/contents/midi_files";
-
-  try {
-    const res = await fetch(apiUrl);
-    if (!res.ok) throw new Error("GitHub API 无法访问（可能是 Private 仓库）");
-    const files = await res.json();
-
-    select.innerHTML = `<option value="">-- 从 midi_files/ 曲库选择 (${files.length}) --</option>`;
-    files
-      .filter(f => f.name.toLowerCase().endsWith(".mid") || f.name.toLowerCase().endsWith(".midi"))
-      .forEach(f => {
-        const opt = document.createElement("option");
-        opt.value = `midi_files/${f.name}`;
-        opt.textContent = f.name.replace(/\.(mid|midi)$/i, "").replace(/_/g, " ");
-        select.appendChild(opt);
-      });
-  } catch (err) {
-    console.warn("自动读取失败:", err.message);
-  }
-}
 
 // 初始化
-rawSkyline = generateStructuredMelody(document.getElementById("promptInput").value, "MAJOR");
+rawSkyline = getDefaultDemoMelody();
 drawVAPlane();
 syncUIWithTokens();
 rerenderAudio(false);
-loadMidiListFromGitHub(); // <-- 在这里调用
+loadMidiListFromGitHub();
 </script>
 </body>
 </html>
