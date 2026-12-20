@@ -352,16 +352,13 @@ function drawVAPlane() {
   const W = canvas.width, H = canvas.height;
   const cx = W / 2, cy = H / 2;
 
-  // Clear canvas before redrawing so only one star appears
   ctx.clearRect(0, 0, W, H);
 
-  // Morandi quadrant palette
   ctx.fillStyle = "#C4928E"; ctx.fillRect(0, 0, cx, cy);      // Q2: Dusty Rose (Angry/Tense)
   ctx.fillStyle = "#9EB09E"; ctx.fillRect(cx, 0, cx, cy);     // Q1: Sage Green (Happy/Excited)
   ctx.fillStyle = "#939BB5"; ctx.fillRect(0, cy, cx, cy);     // Q3: Dusty Blue-Violet (Sad/Lonely)
   ctx.fillStyle = "#D1BE9C"; ctx.fillRect(cx, cy, cx, cy);    // Q4: Warm Oat (Calm/Peaceful)
 
-  // Soft crosshair divider lines
   ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -369,7 +366,6 @@ function drawVAPlane() {
   ctx.moveTo(cx, 0); ctx.lineTo(cx, H);
   ctx.stroke();
 
-  // Axis labels
   ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
   ctx.font = "600 11px sans-serif";
   ctx.textAlign = "center";
@@ -380,7 +376,6 @@ function drawVAPlane() {
   ctx.textAlign = "right";
   ctx.fillText("Positive", W - 8, cy - 7);
 
-  // Emotion tags
   ctx.font = "600 12px sans-serif";
   ctx.textAlign = "center";
   for (let lbl of VA_LABELS) {
@@ -390,7 +385,6 @@ function drawVAPlane() {
     ctx.fillText(lbl.name, lx, ly + 4);
   }
 
-  // Single star pointer
   if (!isOriginalMode) {
     const px = cx + vaState.v * (cx - 14);
     const py = cy - vaState.a * (cy - 14);
@@ -505,7 +499,7 @@ function loopMelody(melody, targetSec, tScale) {
 }
 
 // ==========================================
-// 3. 44.1kHz DSP Synthesis Engine (Supports Original Mode)
+// 3. 44.1kHz DSP Synthesis Engine (with Melody-Aware Drum Follower)
 // ==========================================
 function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 function triWave(p) { return (2 / Math.PI) * Math.asin(Math.sin(p)); }
@@ -550,6 +544,21 @@ function synthHihat() {
   return out;
 }
 
+function synthSnare(isHeavy = false) {
+  const len = Math.floor(SR * (isHeavy ? 0.16 : 0.11));
+  const out = new Float32Array(len);
+  let phase = 0;
+  for (let i = 0; i < len; i++) {
+    let t = i / SR;
+    let toneFreq = (isHeavy ? 180 : 220) * Math.exp(-t * 25) + 110;
+    phase += (2 * Math.PI * toneFreq) / SR;
+    let body = Math.sin(phase) * Math.exp(-t * 28) * 0.45;
+    let noise = (Math.random() * 2 - 1) * Math.exp(-t * (isHeavy ? 18 : 26)) * 0.55;
+    out[i] = (body + noise) * (isHeavy ? 0.72 : 0.55);
+  }
+  return out;
+}
+
 function applyReverb(left, right, wet = 0.4, decay = 0.8) {
   const len = left.length, cL = [1557,1617,1491,1422], cR = [1580,1640,1514,1445], aps = [225,556];
   function proc(inp, combs) {
@@ -582,7 +591,6 @@ function renderAudio(events, tokens, targetSec, scaledBpm) {
   const totalSamples = Math.floor(SR * (targetSec + (hasTail ? 2.5 : 1.2)));
   const left = new Float32Array(totalSamples), right = new Float32Array(totalSamples);
   const rootKey = estimateRootKey(events);
-  const popKick = synthKick(false), kick808 = synthKick(true), hihat = synthHihat();
   let prevEnd = 0;
 
   const activeLead = isOriginalMode ? "PIANO" : tokens.leadInst;
@@ -599,22 +607,14 @@ function renderAudio(events, tokens, targetSec, scaledBpm) {
       else if (tokens.dynGrad === "DIMINUENDO") dyn = 1.15 - 0.55 * prog;
     }
 
+    // Bassline only (drums are handled by the Melody-Aware Drum Follower below)
     if (activeRhythm !== "NONE" && (e.startSec - prevEnd > 0.08 || e.durSec >= 0.25 || i % 2 === 0)) {
       let bf = midiToFreq(applyModalToken(e.bassMidi, rootKey, tokens.mode, tokens.oct, true));
-      let kick = activeRhythm === "NES_POP" ? popKick : kick808;
-      for (let k = 0; k < kick.length && idx + k < totalSamples; k++) { left[idx+k] += kick[k]*0.8*dyn; right[idx+k] += kick[k]*0.8*dyn; }
       let bLen = Math.floor(SR * Math.min(e.durSec * 1.15, 0.35)), pB = 0;
       for (let b = 0; b < bLen && idx + b < totalSamples; b++) {
         pB += (2 * Math.PI * bf) / SR;
         let s = activeRhythm === "NES_POP" ? triWave(pB)*Math.exp(-(b/SR)*7.5)*0.36 : Math.tanh(Math.sin(pB)*1.5)*Math.exp(-(b/SR)*4.5)*0.40;
         left[idx+b] += s*dyn; right[idx+b] += s*dyn;
-      }
-    }
-    if (activeRhythm === "NES_POP") {
-      let mi = idx + Math.floor(e.durSec * 0.5 * SR);
-      if (mi < totalSamples) {
-        let ch = i % 2;
-        for (let h = 0; h < hihat.length && mi + h < totalSamples; h++) { if (ch === 0) left[mi+h] += hihat[h]*0.55*dyn; else right[mi+h] += hihat[h]*0.55*dyn; }
       }
     }
 
@@ -662,6 +662,70 @@ function renderAudio(events, tokens, targetSec, scaledBpm) {
     }
     prevEnd = e.startSec + e.durSec;
   });
+
+  // ==========================================
+  // MELODY-AWARE DRUM FOLLOWER
+  // ==========================================
+  if (activeRhythm !== "NONE") {
+    const stepSec = (60 / scaledBpm) / 2; // 8th-note grid locked to BPM
+    const totalSteps = Math.floor(targetSec / stepSec);
+
+    const kickBuf = synthKick(activeRhythm === "BOSS_808");
+    const snareBuf = synthSnare(activeRhythm === "BOSS_808");
+    const hatBuf = synthHihat();
+
+    for (let st = 0; st < totalSteps; st++) {
+      const tStart = st * stepSec;
+      const tEnd = tStart + stepSec;
+      const idx = Math.floor(tStart * SR);
+      if (idx >= totalSamples) break;
+
+      const notesInStep = events.filter(e => e.startSec >= tStart - 0.02 && e.startSec < tEnd - 0.02);
+      const isSustained = events.some(e => e.startSec < tStart && (e.startSec + e.durSec) > tStart + 0.02);
+      const hasAttack = notesInStep.length > 0;
+      const hasGap = !hasAttack && !isSustained;
+
+      const barStart = Math.floor(st / 8) * 8 * stepSec;
+      const barNotes = events.filter(e => e.startSec >= barStart && e.startSec < barStart + 8 * stepSec);
+      const isHighEnergy = barNotes.length >= 6;
+
+      const pIdx = st % 8;
+
+      const isStrongBeat = (pIdx === 0 || pIdx === 4);
+      const isSyncopatedAccent = hasAttack && notesInStep.some(n => n.durSec >= stepSec * 1.4);
+      const kickVol = isStrongBeat ? 0.80 : (isSyncopatedAccent ? 0.58 : 0);
+
+      if (kickVol > 0 && !hasGap) {
+        for (let k = 0; k < kickBuf.length && idx + k < totalSamples; k++) {
+          left[idx + k] += kickBuf[k] * kickVol;
+          right[idx + k] += kickBuf[k] * kickVol;
+        }
+      }
+
+      const nextHasAttack = events.some(e => e.startSec >= tEnd && e.startSec < tEnd + stepSec);
+      const isBackbeat = (pIdx === 2 || pIdx === 6);
+      const isFill = isHighEnergy && pIdx === 7 && nextHasAttack;
+
+      if ((isBackbeat && !hasGap) || isFill) {
+        const snareVol = isBackbeat ? 0.62 : 0.38;
+        for (let s = 0; s < snareBuf.length && idx + s < totalSamples; s++) {
+          left[idx + s] += snareBuf[s] * snareVol;
+          right[idx + s] += snareBuf[s] * snareVol;
+        }
+      }
+
+      const playHat = isHighEnergy || hasAttack || pIdx % 2 === 0;
+      if (playHat) {
+        const hatScale = hasGap ? 0.18 : (hasAttack ? 0.48 : 0.30);
+        const panL = pIdx % 2 === 0 ? hatScale : hatScale * 0.5;
+        const panR = pIdx % 2 === 0 ? hatScale * 0.5 : hatScale;
+        for (let h = 0; h < hatBuf.length && idx + h < totalSamples; h++) {
+          left[idx + h] += hatBuf[h] * panL;
+          right[idx + h] += hatBuf[h] * panR;
+        }
+      }
+    }
+  }
 
   if (!isOriginalMode) {
     if (tokens.space === "PING_PONG") applyDelay(left, right, 45 / scaledBpm, 0.32, 0.22);
