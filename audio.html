@@ -1,10 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DynaMode Audio Studio — Real-Time MP3/WAV Emotion DSP</title>
+  <title>DynaMode Audio Studio — Melody Extraction & Token Accompaniment</title>
   <style>
     :root {
       --bg-dark: #0f1218;
@@ -85,7 +84,7 @@
     input[type="range"] { padding: 0; accent-color: #9eb09e; cursor: pointer; }
 
     .file-drop {
-      border: 1.5px dashed rgba(152, 161, 176, 0.4); border-radius: 10px; padding: 16px 10px;
+      border: 1.5px dashed rgba(152, 161, 176, 0.4); border-radius: 10px; padding: 14px 10px;
       text-align: center; font-size: 12.5px; color: var(--text-muted);
       cursor: pointer; transition: all 0.2s;
     }
@@ -106,13 +105,13 @@
       font-size: 12px; color: var(--text-muted); font-family: monospace;
     }
 
-    .token-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .token-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
     .ctrl-group { display: flex; flex-direction: column; gap: 4px; }
     .ctrl-group label { font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between; }
 
     .viz-panel { display: flex; flex-direction: column; gap: 14px; }
     .scope-box {
-      width: 100%; height: 220px; background: #0d1016;
+      width: 100%; height: 175px; background: #0d1016;
       border: 1px solid var(--border-color); border-radius: 12px;
       overflow: hidden; position: relative;
     }
@@ -130,7 +129,7 @@
     }
     .progress-container { display: flex; align-items: center; gap: 10px; }
     .progress-container input[type="range"] { flex: 1; }
-    .time-badge { font-size: 12px; color: var(--text-muted); font-family: monospace; min-width: 88px; text-align: right; }
+    .time-badge { font-size: 12px; color: var(--text-muted); font-family: monospace; min-width: 82px; text-align: right; }
 
     .btn-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .btn {
@@ -140,55 +139,55 @@
     }
     .btn-primary { background: #9eb09e; color: #121712; }
     .btn-primary:hover { filter: brightness(1.08); }
+    .btn-extract { background: #d1be9c; color: #262015; justify-content: center; width: 100%; padding: 10px; }
+    .btn-extract:hover { filter: brightness(1.06); }
+    .btn-extract:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-orig { background: #232a36; color: #d8dee9; border: 1px solid rgba(152, 161, 176, 0.25); }
     .btn-orig.active { background: #d1be9c; color: #262015; border-color: #d1be9c; }
     .btn-outline { background: #232a36; color: var(--text-main); }
     .btn-outline:hover { background: #2e3746; }
+    .btn-export { margin-left: auto; background: #939bb5; color: #141720; }
 
     .info-footer {
       font-size: 12px; color: var(--text-muted);
       display: flex; justify-content: space-between;
       border-top: 1px solid var(--border-color); padding-top: 10px;
     }
-
-    .preset-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-    .chip {
-      font-size: 11px; padding: 4px 10px; border-radius: 999px;
-      border: 1px solid var(--border-color); background: #141821;
-      color: var(--text-muted); cursor: pointer; transition: all 0.15s;
-    }
-    .chip:hover { color: var(--text-main); border-color: #9eb09e; }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
       <h1>DynaMode Audio Studio</h1>
-      <p>Real-Time Web Audio DSP · Upload K-Pop / Pop / MP3 / WAV · Live Valence–Arousal Control</p>
+      <p>Upload MP3/WAV (K-Pop, Pop, Vocals) · Browser Pitch-Tracker · Extract Melody & Rebuild Accompaniment with Control Tokens</p>
       <a href="index.html" class="nav-link">← Back to MIDI Mode (index.html)</a>
     </header>
 
     <div class="token-bar">
-      <span id="tokenSequenceText">[AUDIO_DSP] [RATE_1.00x] [LPF_20000Hz] [GRIT_0%] [SPACE_DRY]</span>
+      <span id="tokenSequenceText">[MODE_MAJOR] [OCT_0] [LEAD_SQUARE] [RHYTHM_NES_POP] [TEMPO_1.30x] [ARTIC_0.85] [DYN_PUNCHY] [SPACE_PING_PONG]</span>
       <button class="btn btn-outline" id="copyTokenBtn" style="padding: 4px 10px; font-size: 11px;">Copy Tokens</button>
     </div>
 
     <div class="main-grid">
       <!-- Left Panel -->
       <div class="card">
-        <div class="card-title"><span>1. Upload Audio Track</span></div>
+        <div class="card-title"><span>1. Upload Audio & Extract Melody</span></div>
 
         <label class="file-drop" id="dropZone" for="audioFileInput">
           🎵 Click or drop <strong>.mp3 / .wav / .m4a</strong> here
           <input type="file" id="audioFileInput" accept="audio/*" style="display:none;" />
         </label>
 
+        <button class="btn btn-extract" id="extractBtn" disabled>
+          🎼 Extract Melody & Rebuild Accompaniment
+        </button>
+
         <div style="display:flex; gap:8px;">
-          <button class="btn btn-orig" id="origModeBtn" style="flex:1; justify-content:center;">🎧 Original Bypass</button>
+          <button class="btn btn-orig" id="origModeBtn" style="flex:1; justify-content:center;">🎧 Original Piano Mode</button>
         </div>
 
         <div class="card-title" style="margin-top: 2px;">
-          <span>2. 2D Valence–Arousal Plane (Drag ⭐)</span>
+          <span>2. 2D Valence–Arousal Plane (Click or Drag ⭐)</span>
         </div>
         <div class="va-wrapper">
           <canvas id="vaCanvas" width="344" height="245"></canvas>
@@ -198,93 +197,130 @@
           </div>
         </div>
 
-        <div class="preset-chips">
-          <button class="chip" data-v="0.65" data-a="0.65">🎉 Nightcore / Upbeat</button>
-          <button class="chip" data-v="-0.65" data-a="-0.65">🥀 Slowed + Reverb</button>
-          <button class="chip" data-v="-0.70" data-a="0.70">🔥 Boss Grit</button>
-          <button class="chip" data-v="0.55" data-a="-0.55">🍃 Warm Lo-Fi</button>
-        </div>
-
-        <div class="card-title" style="margin-top: 2px;">3. Real-Time DSP Controls</div>
+        <div class="card-title" style="margin-top: 2px;">3. Fine Control Variables (Control Tokens)</div>
         <div class="token-controls">
           <div class="ctrl-group">
-            <label>Speed / Pitch <span id="rateVal">1.00x</span></label>
-            <input type="range" id="ctrlRate" min="0.70" max="1.35" step="0.01" value="1.00" />
-          </div>
-          <div class="ctrl-group">
-            <label>Brightness (LPF) <span id="lpfVal">16000 Hz</span></label>
-            <input type="range" id="ctrlLpf" min="600" max="20000" step="100" value="16000" />
-          </div>
-          <div class="ctrl-group">
-            <label>Saturation Grit <span id="gritVal">0%</span></label>
-            <input type="range" id="ctrlGrit" min="0" max="100" step="1" value="0" />
-          </div>
-          <div class="ctrl-group">
-            <label>Space / Reverb</label>
-            <select id="ctrlSpace">
-              <option value="DRY">DRY (0%)</option>
-              <option value="ROOM">ROOM (22%)</option>
-              <option value="SHIMMER">SHIMMER (45%)</option>
-              <option value="CATHEDRAL">CATHEDRAL (62%)</option>
+            <label>[MODE] Scale Mode</label>
+            <select id="tokMode">
+              <option value="MAJOR">MAJOR (Bright)</option>
+              <option value="NAT_MINOR">NAT_MINOR (Sad)</option>
+              <option value="PHRYGIAN">PHRYGIAN (Tense)</option>
+              <option value="DORIAN">DORIAN (Fantasy)</option>
             </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[OCT] Octave</label>
+            <select id="tokOct">
+              <option value="-1">-1 (Deep)</option>
+              <option value="0" selected>0 (Standard)</option>
+              <option value="1">+1 (Bright)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[LEAD] Lead Synth</label>
+            <select id="tokLead">
+              <option value="PIANO">PIANO (Clean)</option>
+              <option value="SQUARE">SQUARE (8-bit)</option>
+              <option value="SAW">SAW (Detuned Saw)</option>
+              <option value="VIB_SINE">VIB_SINE (Vibrato)</option>
+              <option value="CELESTA">CELESTA (Bell)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[RHYTHM] Bass & Drums</label>
+            <select id="tokRhythm">
+              <option value="NONE">NONE (Solo)</option>
+              <option value="NES_POP">NES_POP (Tri Bass+Kick)</option>
+              <option value="BOSS_808">BOSS_808 (Sub+808)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[DYN_GRAD] Dynamics</label>
+            <select id="tokDyn">
+              <option value="FLAT">FLAT (Even)</option>
+              <option value="PUNCHY">PUNCHY (Accent)</option>
+              <option value="CRESCENDO">CRESCENDO (Rising)</option>
+              <option value="DIMINUENDO">DIMINUENDO (Fading)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[SPACE] Stereo Space</label>
+            <select id="tokSpace">
+              <option value="DRY">DRY (No FX)</option>
+              <option value="PING_PONG">PING_PONG (Delay)</option>
+              <option value="CATHEDRAL">CATHEDRAL (Reverb)</option>
+              <option value="SHIMMER">SHIMMER (Delay+Reverb)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label>[TEMPO] Speed <span id="tempoVal">1.30x</span></label>
+            <input type="range" id="tokTempo" min="0.55" max="1.6" step="0.05" value="1.30" />
+          </div>
+          <div class="ctrl-group">
+            <label>[ARTIC] Articulation <span id="articVal">0.85</span></label>
+            <input type="range" id="tokArtic" min="0.45" max="1.5" step="0.05" value="0.85" />
           </div>
         </div>
       </div>
 
       <!-- Right Visualization Panel -->
       <div class="card viz-panel">
-        <div class="card-title">📊 Live Audio Analysis & Transport</div>
+        <div class="card-title">📊 Extracted Melody Piano Roll & Real-Time Oscilloscope</div>
 
-        <div class="scope-box" style="height: 220px;">
-          <span class="scope-tag">Frequency Spectrum (FFT)</span>
-          <canvas id="spectrumCanvas"></canvas>
+        <div class="scope-box" style="height: 215px;">
+          <span class="scope-tag">Symbolic Piano Roll (Extracted Melody Skyline)</span>
+          <canvas id="pianoRollCanvas"></canvas>
         </div>
 
-        <div class="scope-box" style="height: 180px;">
+        <div class="scope-box" style="height: 175px;">
           <span class="scope-tag">Stereo Waveform Oscilloscope (L: Sage / R: Dusty Blue)</span>
           <canvas id="scopeCanvas"></canvas>
         </div>
 
         <div class="transport-bar">
           <div class="progress-container">
-            <input type="range" id="progressBar" min="0" max="100" step="0.1" value="0" />
-            <span class="time-badge" id="timeBadge">00:00 / 00:00</span>
+            <input type="range" id="progressBar" min="0" max="24" step="0.05" value="0" />
+            <span class="time-badge" id="timeBadge">00:00 / 00:24</span>
           </div>
           <div class="btn-row">
             <button class="btn btn-primary" id="playBtn">▶ Play</button>
-            <button class="btn btn-outline" id="pauseBtn">⏸ Pause</button>
             <button class="btn btn-outline" id="stopBtn">⏹ Stop</button>
-            <label style="margin-left:auto; font-size:11.5px; color:var(--text-muted); display:flex; align-items:center; gap:6px;">
-              Volume <input type="range" id="volSlider" min="0" max="1" step="0.02" value="0.85" style="width:90px;" />
-            </label>
+            <button class="btn btn-export" id="exportBtn">💾 Export 16-Bit WAV</button>
           </div>
         </div>
 
         <div class="info-footer">
-          <span id="trackStatus">Status: Upload an MP3/WAV track to begin</span>
-          <span id="dspParams">Engine: Real-Time Web Audio DSP</span>
+          <span id="trackStatus">Status: Upload an MP3/WAV track, then click Extract Melody</span>
+          <span id="dspParams">Sample Rate: 44100 Hz | Notes: 0</span>
         </div>
       </div>
     </div>
   </div>
 
 <script>
-// ==========================================
-// State & Web Audio Graph
-// ==========================================
-let audioCtx = null;
-let audioBuffer = null;
-let dsp = null; // { source, filter, shaper, convolver, dryGain, wetGain, masterGain, analyserL, analyserR, analyserFreq }
+const SR = 44100;
+const TARGET_SEC = 24;
 
-let isPlaying = false;
 let isOriginalMode = false;
-let startTime = 0;
-let pauseOffset = 0;
-let rafId = null;
-
 let vaState = { v: 0.50, a: 0.35 };
-let params = { rate: 1.0, lpf: 16000, grit: 0, space: "DRY" };
+let currentTokens = {
+  mode: "MAJOR", oct: 0, leadInst: "SQUARE", bassDrum: "NES_POP",
+  tempo: 1.30, artic: 0.85, dynGrad: "PUNCHY", space: "PING_PONG"
+};
 
+let uploadedBuffer = null;
+let uploadedFileName = "";
+let rawSkyline = [];
+let baseBpm = 120;
+let loopedEvents = [];
+let renderedStereo = null;
+
+let audioCtx = null, sourceNode = null, analyserL = null, analyserR = null;
+let isPlaying = false, playStartTime = 0, pauseOffset = 0, rafId = null;
+
+// ==========================================
+// 1. Morandi 2D Valence-Arousal Plane
+// ==========================================
 const VA_LABELS = [
   { name: "Excited",      v:  0.65, a:  0.72 },
   { name: "Joy / Happy",  v:  0.50, a:  0.32 },
@@ -296,13 +332,9 @@ const VA_LABELS = [
   { name: "Peaceful",     v:  0.64, a: -0.72 }
 ];
 
-// ==========================================
-// 1. Morandi 2D VA Plane
-// ==========================================
 function drawStar(ctx, cx, cy, spikes, outerR, innerR) {
   let rot = (Math.PI / 2) * 3, step = Math.PI / spikes;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - outerR);
+  ctx.beginPath(); ctx.moveTo(cx, cy - outerR);
   for (let i = 0; i < spikes; i++) {
     ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR); rot += step;
     ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR); rot += step;
@@ -323,12 +355,10 @@ function drawVAPlane() {
   ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(W, cy); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
 
-  ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.font = "600 11px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("High Arousal (Fast / Bright)", cx, 15);
-  ctx.fillText("Low Arousal (Slow / Warm)", cx, H - 7);
+  ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.font = "600 11px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("High Arousal", cx, 15); ctx.fillText("Low", cx, H - 7);
   ctx.textAlign = "left"; ctx.fillText("Negative", 8, cy - 7);
-  ctx.textAlign = "right"; ctx.fillText("Positive", W - 8, cy - 7);
+  ctx.textAlign = "right"; ctx.fillText("Positive Valence", W - 8, cy - 7);
 
   ctx.font = "600 12px sans-serif"; ctx.textAlign = "center";
   for (let lbl of VA_LABELS) {
@@ -338,8 +368,7 @@ function drawVAPlane() {
 
   if (!isOriginalMode) {
     const px = cx + vaState.v * (cx - 14), py = cy - vaState.a * (cy - 14);
-    ctx.save();
-    ctx.shadowColor = "rgba(255,248,220,0.9)"; ctx.shadowBlur = 10;
+    ctx.save(); ctx.shadowColor = "rgba(255,248,220,0.9)"; ctx.shadowBlur = 10;
     drawStar(ctx, px, py, 5, 11, 5);
     ctx.fillStyle = "#FFF8E1"; ctx.fill();
     ctx.strokeStyle = "#4A4E59"; ctx.lineWidth = 1.4; ctx.stroke();
@@ -347,214 +376,398 @@ function drawVAPlane() {
   }
 }
 
-function mapVAToDSP(v, a) {
+function mapVAToTokens(v, a) {
   isOriginalMode = false;
   document.getElementById("origModeBtn").classList.remove("active");
 
-  params.rate = Number(Math.max(0.72, Math.min(1.28, 1.0 + a * 0.24)).toFixed(2));
-  params.lpf = Math.round(Math.min(20000, Math.max(700, 1100 + Math.pow((a + 1) / 2, 1.7) * 14500 + Math.max(0, v) * 3500)));
-  params.grit = (v < -0.1 && a > 0.1) ? Math.min(100, Math.round((-v) * a * 120)) : 0;
+  let mode = "MAJOR";
+  if (v < -0.15) mode = a > 0.15 ? "PHRYGIAN" : "NAT_MINOR";
+  else if (v < 0.15) mode = "DORIAN";
 
-  if (a < -0.35 && v < 0) params.space = "CATHEDRAL";
-  else if (a < -0.1) params.space = "SHIMMER";
-  else if (v > 0.2 && a < 0.45) params.space = "ROOM";
-  else params.space = "DRY";
+  let oct = v < -0.35 ? -1 : (v > 0.65 && a < -0.2 ? 1 : 0);
+  let leadInst = a > 0.15 ? (v >= 0 ? "SQUARE" : "SAW") : (v >= 0 ? "CELESTA" : "VIB_SINE");
+  let bassDrum = a > 0.1 ? (v >= 0 ? "NES_POP" : "BOSS_808") : "NONE";
+  let tempo = Number(Math.max(0.55, Math.min(1.6, 1.0 + a * 0.42)).toFixed(2));
+  let artic = Number(Math.max(0.5, Math.min(1.45, 1.05 - a * 0.32)).toFixed(2));
+  let dynGrad = a > 0.3 ? (v >= 0 ? "PUNCHY" : "CRESCENDO") : (v < -0.2 ? "DIMINUENDO" : "FLAT");
+  let space = a < -0.1 ? (v >= 0 ? "SHIMMER" : "CATHEDRAL") : (v >= 0 ? "PING_PONG" : "DRY");
 
-  let closest = VA_LABELS[0], minD = 99;
+  currentTokens = { mode, oct, leadInst, bassDrum, tempo, artic, dynGrad, space };
+
+  let closest = VA_LABELS[0], minDist = 99;
   for (let lbl of VA_LABELS) {
     let d = Math.hypot(v - lbl.v, a - lbl.a);
-    if (d < minD) { minD = d; closest = lbl; }
+    if (d < minDist) { minDist = d; closest = lbl; }
   }
   document.getElementById("vaCoordText").innerText = `V: ${v>=0?'+':''}${v.toFixed(2)}, A: ${a>=0?'+':''}${a.toFixed(2)}`;
   document.getElementById("vaLabelText").innerText = closest.name;
 
-  syncUI();
+  syncUIWithTokens();
   drawVAPlane();
-  applyDSPParams();
+  rerenderAudio(isPlaying);
 }
 
 const vaCanvas = document.getElementById("vaCanvas");
-let vaDrag = false;
-function handleVA(ev) {
+let vaDragging = false;
+function handleVAPointer(ev) {
   const r = vaCanvas.getBoundingClientRect();
   vaState.v = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width - 0.5) * 2));
   vaState.a = Math.max(-1, Math.min(1, (0.5 - (ev.clientY - r.top) / r.height) * 2));
-  mapVAToDSP(vaState.v, vaState.a);
+  mapVAToTokens(vaState.v, vaState.a);
 }
-vaCanvas.addEventListener("pointerdown", e => { vaDrag = true; handleVA(e); });
-window.addEventListener("pointermove", e => { if (vaDrag) handleVA(e); });
-window.addEventListener("pointerup", () => { vaDrag = false; });
+vaCanvas.addEventListener("pointerdown", e => { vaDragging = true; handleVAPointer(e); });
+window.addEventListener("pointermove", e => { if (vaDrag = vaDragging) handleVAPointer(e); });
+window.addEventListener("pointerup", () => { vaDragging = false; });
 
 // ==========================================
-// 2. Web Audio DSP Helpers
+// 2. BROWSER AUTOCORRELATION PITCH-TRACKER (Audio -> Skyline)
 // ==========================================
-function createReverbImpulse(ctx, duration = 2.6, decay = 2.6) {
-  const rate = ctx.sampleRate, len = Math.floor(rate * duration);
-  const imp = ctx.createBuffer(2, len, rate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = imp.getChannelData(ch);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+function autoCorrelate(buf, sampleRate) {
+  let size = buf.length;
+  let rms = 0;
+  for (let i = 0; i < size; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / size);
+  if (rms < 0.018) return -1; // Silence / noise gate
+
+  let r1 = 0, r2 = size - 1, thres = 0.2;
+  for (let i = 0; i < size / 2; i++) {
+    if (Math.abs(buf[i]) < thres) { r1 = i; break; }
   }
-  return imp;
+  for (let i = 1; i < size / 2; i++) {
+    if (Math.abs(buf[size - i]) < thres) { r2 = size - i; break; }
+  }
+
+  buf = buf.slice(r1, r2);
+  size = buf.length;
+  if (size < 64) return -1;
+
+  const c = new Float32Array(size);
+  for (let i = 0; i < size; i++) {
+    let sum = 0;
+    for (let j = 0; j < size - i; j++) sum += buf[j] * buf[j + i];
+    c[i] = sum;
+  }
+
+  let d = 0;
+  while (d + 1 < size && c[d] > c[d + 1]) d++;
+  let maxval = -1, maxpos = -1;
+  for (let i = d; i < size; i++) {
+    if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+  }
+  if (maxpos <= 0 || maxval < 0.35 * c[0]) return -1;
+
+  // Parabolic interpolation for sharper pitch
+  let x1 = c[maxpos - 1] || 0, x2 = c[maxpos], x3 = c[maxpos + 1] || 0;
+  let a = (x1 + x3 - 2 * x2) / 2;
+  let b = (x3 - x1) / 2;
+  let T0 = a ? maxpos - b / (2 * a) : maxpos;
+  const freq = sampleRate / T0;
+  if (freq < 95 || freq > 1100) return -1; // Vocal / lead melody range
+  return freq;
 }
 
-function makeSaturationCurve(gritPct) {
-  const k = (gritPct / 100) * 28;
-  const n = 44100, curve = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const x = (i * 2) / n - 1;
-    curve[i] = k === 0 ? x : ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+function freqToMidi(f) { return Math.round(69 + 12 * Math.log2(f / 440)); }
+
+function extractMelodyFromAudioBuffer(audioBuf, maxAnalyzeSec = 24) {
+  const sr = audioBuf.sampleRate;
+  const ch0 = audioBuf.getChannelData(0);
+  const maxSamples = Math.min(ch0.length, Math.floor(sr * maxAnalyzeSec));
+  const hopSec = 0.08; // 80ms frame step
+  const winSize = 2048;
+  const hopSize = Math.floor(sr * hopSec);
+
+  let rawFrames = [];
+  for (let pos = 0; pos + winSize < maxSamples; pos += hopSize) {
+    const slice = ch0.subarray(pos, pos + winSize);
+    const freq = autoCorrelate(slice, sr);
+    rawFrames.push({
+      time: pos / sr,
+      midi: freq > 0 ? freqToMidi(freq) : -1
+    });
   }
-  return curve;
+
+  // Merge consecutive identical MIDI notes into clean skyline note events
+  let skyline = [];
+  let cur = null;
+  for (let f of rawFrames) {
+    if (f.midi >= 45 && f.midi <= 88) {
+      if (cur && cur.midi === f.midi) {
+        cur.duration += hopSec;
+      } else {
+        if (cur && cur.duration >= 0.09) skyline.push(cur);
+        cur = {
+          time: f.time,
+          duration: hopSec,
+          midi: f.midi,
+          bassMidi: Math.max(33, f.midi - 24)
+        };
+      }
+    } else {
+      if (cur && cur.duration >= 0.09) skyline.push(cur);
+      cur = null;
+    }
+  }
+  if (cur && cur.duration >= 0.09) skyline.push(cur);
+
+  // Fallback demo if audio was too quiet
+  if (!skyline.length) return getDefaultDemoMelody();
+  return skyline;
 }
 
-function applyDSPParams() {
-  if (!dsp || !audioCtx) return;
-  const now = audioCtx.currentTime;
-  if (isOriginalMode) {
-    dsp.source.playbackRate.setTargetAtTime(1.0, now, 0.05);
-    dsp.filter.frequency.setTargetAtTime(20000, now, 0.05);
-    dsp.shaper.curve = makeSaturationCurve(0);
-    dsp.dryGain.gain.setTargetAtTime(1.0, now, 0.05);
-    dsp.wetGain.gain.setTargetAtTime(0.0, now, 0.05);
-    return;
+function getDefaultDemoMelody() {
+  const notes = [60, 64, 67, 72, 71, 67, 64, 62, 65, 69, 72, 74, 72, 69, 67, 60];
+  return notes.map((m, i) => ({ time: i * 0.35, duration: 0.30, midi: m, bassMidi: m - 24 }));
+}
+
+function loopMelody(melody, targetSec, tScale) {
+  if (!melody.length) return [];
+  let cycleSec = (melody[melody.length - 1].time + melody[melody.length - 1].duration) / tScale;
+  if (cycleSec <= 0.2) cycleSec = 4;
+  let looped = [], offset = 0;
+  while (offset < targetSec) {
+    for (let e of melody) {
+      let s = e.time / tScale + offset;
+      if (s >= targetSec) break;
+      looped.push({ startSec: s, durSec: Math.min(e.duration / tScale, targetSec - s), midi: e.midi, bassMidi: e.bassMidi });
+    }
+    offset += cycleSec;
   }
-
-  dsp.source.playbackRate.setTargetAtTime(params.rate, now, 0.06);
-  dsp.filter.frequency.setTargetAtTime(params.lpf, now, 0.06);
-  dsp.shaper.curve = makeSaturationCurve(params.grit);
-
-  const wetMap = { DRY: 0.0, ROOM: 0.22, SHIMMER: 0.45, CATHEDRAL: 0.62 };
-  const wet = wetMap[params.space] || 0;
-  dsp.dryGain.gain.setTargetAtTime(1.0 - wet * 0.4, now, 0.06);
-  dsp.wetGain.gain.setTargetAtTime(wet, now, 0.06);
+  return looped;
 }
 
 // ==========================================
-// 3. Playback & File Loading
+// 3. 44.1kHz TOKEN DSP ACCOMPANIMENT ENGINE
 // ==========================================
-async function loadAudioFile(file) {
-  if (!file) return;
-  stopPlayback();
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === "suspended") await audioCtx.resume();
+function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+function triWave(p) { return (2 / Math.PI) * Math.asin(Math.sin(p)); }
+function sawWave(p) { let s = 0; for (let h = 1; h <= 8; h++) s += (h % 2 === 0 ? -1 : 1) * (Math.sin(h * p) / h); return s * 0.6; }
 
-  document.getElementById("trackStatus").innerText = `Decoding: ${file.name}...`;
-  const ab = await file.arrayBuffer();
-  audioBuffer = await audioCtx.decodeAudioData(ab);
-  pauseOffset = 0;
-
-  document.getElementById("progressBar").max = audioBuffer.duration.toFixed(1);
-  document.getElementById("trackStatus").innerText = `Loaded: ${file.name}`;
-  document.getElementById("dspParams").innerText = `Sample Rate: ${audioBuffer.sampleRate} Hz | Duration: ${fmtTime(audioBuffer.duration)}`;
-  updateTimeUI(0);
-  startPlayback();
-}
-
-function startPlayback() {
-  if (!audioBuffer) return;
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === "suspended") audioCtx.resume();
-
-  if (dsp && dsp.source) { try { dsp.source.stop(); } catch (e) {} }
-
-  const source = audioCtx.createBufferSource();
-  source.buffer = audioBuffer;
-  source.loop = true;
-
-  const filter = audioCtx.createBiquadFilter();
-  filter.type = "lowpass";
-
-  const shaper = audioCtx.createWaveShaper();
-  const convolver = audioCtx.createConvolver();
-  convolver.buffer = createReverbImpulse(audioCtx, 2.7, 2.5);
-
-  const dryGain = audioCtx.createGain();
-  const wetGain = audioCtx.createGain();
-  const masterGain = audioCtx.createGain();
-  masterGain.gain.value = parseFloat(document.getElementById("volSlider").value);
-
-  const sp = audioCtx.createChannelSplitter(2);
-  const analyserL = audioCtx.createAnalyser();
-  const analyserR = audioCtx.createAnalyser();
-  const analyserFreq = audioCtx.createAnalyser();
-  analyserL.fftSize = 1024;
-  analyserR.fftSize = 1024;
-  analyserFreq.fftSize = 512;
-
-  source.connect(filter);
-  filter.connect(shaper);
-  shaper.connect(dryGain);
-  shaper.connect(convolver);
-  convolver.connect(wetGain);
-  dryGain.connect(masterGain);
-  wetGain.connect(masterGain);
-
-  masterGain.connect(sp);
-  sp.connect(analyserL, 0);
-  sp.connect(analyserR, 1);
-  masterGain.connect(analyserFreq);
-  masterGain.connect(audioCtx.destination);
-
-  dsp = { source, filter, shaper, convolver, dryGain, wetGain, masterGain, analyserL, analyserR, analyserFreq };
-  applyDSPParams();
-
-  startTime = audioCtx.currentTime - pauseOffset;
-  source.start(0, pauseOffset % audioBuffer.duration);
-  isPlaying = true;
-
-  function tick() {
-    if (!isPlaying || !audioBuffer) return;
-    const elapsed = (audioCtx.currentTime - startTime) * (isOriginalMode ? 1 : params.rate);
-    const cur = elapsed % audioBuffer.duration;
-    document.getElementById("progressBar").value = cur;
-    updateTimeUI(cur);
-    drawSpectrum();
-    drawScope();
-    rafId = requestAnimationFrame(tick);
+function estimateRootKey(events) {
+  const w = new Float32Array(12);
+  for (let e of events) w[e.midi % 12] += e.durSec;
+  let best = 0, max = -1;
+  for (let r = 0; r < 12; r++) {
+    let sc = [0,2,4,5,7,9,11].reduce((a, iv) => a + w[(r + iv) % 12], 0);
+    if (sc > max) { max = sc; best = r; }
   }
-  rafId = requestAnimationFrame(tick);
+  return best;
 }
 
-function pausePlayback() {
-  if (!isPlaying || !audioBuffer) return;
-  pauseOffset = ((audioCtx.currentTime - startTime) * (isOriginalMode ? 1 : params.rate)) % audioBuffer.duration;
-  if (dsp && dsp.source) { try { dsp.source.stop(); } catch (e) {} }
-  if (rafId) cancelAnimationFrame(rafId);
-  isPlaying = false;
+function applyModalToken(m, root, mode, oct, isBass = false) {
+  if (isOriginalMode) return m;
+  let rel = ((m - root) % 12 + 12) % 12, sh = m;
+  if (mode === "NAT_MINOR" && (rel === 4 || rel === 9 || rel === 11)) sh -= 1;
+  else if (mode === "PHRYGIAN" && (rel === 2 || rel === 4 || rel === 9 || rel === 11)) sh -= 1;
+  else if (mode === "DORIAN" && (rel === 4 || rel === 11)) sh -= 1;
+  sh += oct * 12;
+  if (isBass) { while (sh > 52) sh -= 12; while (sh < 33) sh += 12; }
+  return Math.max(24, Math.min(108, sh));
 }
 
-function stopPlayback() {
-  if (dsp && dsp.source) { try { dsp.source.stop(); } catch (e) {} }
-  if (rafId) cancelAnimationFrame(rafId);
-  isPlaying = false;
-  pauseOffset = 0;
-  document.getElementById("progressBar").value = 0;
-  updateTimeUI(0);
+function synthKick(is808) {
+  const out = new Float32Array(Math.floor(SR * (is808 ? 0.24 : 0.09)));
+  let p = 0;
+  for (let i = 0; i < out.length; i++) {
+    let t = i / SR;
+    p += (2 * Math.PI * ((is808 ? 150 : 260) * Math.exp(-t * (is808 ? 28 : 45)) + (is808 ? 42 : 58))) / SR;
+    out[i] = (is808 ? Math.tanh(Math.sin(p) * 1.6) : Math.sin(p)) * Math.exp(-t * (is808 ? 14 : 32)) * (is808 ? 0.72 : 0.55);
+  }
+  return out;
+}
+
+function synthSnare(isHeavy = false) {
+  const len = Math.floor(SR * (isHeavy ? 0.16 : 0.11));
+  const out = new Float32Array(len); let phase = 0;
+  for (let i = 0; i < len; i++) {
+    let t = i / SR;
+    phase += (2 * Math.PI * ((isHeavy ? 180 : 220) * Math.exp(-t * 25) + 110)) / SR;
+    out[i] = (Math.sin(phase) * Math.exp(-t * 28) * 0.45 + (Math.random() * 2 - 1) * Math.exp(-t * (isHeavy ? 18 : 26)) * 0.55) * (isHeavy ? 0.72 : 0.55);
+  }
+  return out;
+}
+
+function synthHihat() {
+  const out = new Float32Array(Math.floor(SR * 0.04));
+  for (let i = 0; i < out.length; i++) out[i] = Math.sin(2 * Math.PI * 8200 * (i / SR)) * (Math.random() * 2 - 1) * Math.exp(-(i / SR) * 85) * 0.32;
+  return out;
+}
+
+function applyReverb(left, right, wet = 0.4, decay = 0.8) {
+  const len = left.length, cL = [1557,1617,1491,1422], cR = [1580,1640,1514,1445], aps = [225,556];
+  function proc(inp, combs) {
+    let out = new Float32Array(len);
+    for (let d of combs) {
+      const buf = new Float32Array(d); let idx = 0;
+      for (let i = 0; i < len; i++) { let del = buf[idx]; buf[idx] = inp[i] + del * decay; out[i] += del * 0.25; idx = (idx + 1) % d; }
+    }
+    let sig = out;
+    for (let d of aps) {
+      let nxt = new Float32Array(len); const buf = new Float32Array(d); let idx = 0;
+      for (let i = 0; i < len; i++) { let del = buf[idx]; let vn = sig[i] + del * 0.5; buf[idx] = vn; nxt[i] = del - vn * 0.5; idx = (idx + 1) % d; }
+      sig = nxt;
+    }
+    return sig;
+  }
+  const wL = proc(left, cL), wR = proc(right, cR);
+  for (let i = 0; i < len; i++) { left[i] = left[i]*(1-wet*0.35)+wL[i]*wet; right[i] = right[i]*(1-wet*0.35)+wR[i]*wet; }
+}
+
+function applyDelay(left, right, sec, fb = 0.32, wet = 0.22) {
+  const dS = Math.floor(SR * Math.max(0.05, sec)), len = left.length;
+  const dL = new Float32Array(len), dR = new Float32Array(len);
+  for (let i = dS; i < len; i++) { dL[i] = right[i-dS]*wet + dR[i-dS]*fb; dR[i] = left[i-dS]*wet + dL[i-dS]*fb; }
+  for (let i = 0; i < len; i++) { left[i] += dL[i]; right[i] += dR[i]; }
+}
+
+function renderAudio(events, tokens, targetSec, scaledBpm) {
+  const hasTail = !isOriginalMode && (tokens.space === "CATHEDRAL" || tokens.space === "SHIMMER");
+  const totalSamples = Math.floor(SR * (targetSec + (hasTail ? 2.5 : 1.2)));
+  const left = new Float32Array(totalSamples), right = new Float32Array(totalSamples);
+  const rootKey = estimateRootKey(events);
+  let prevEnd = 0;
+
+  const activeLead = isOriginalMode ? "PIANO" : tokens.leadInst;
+  const activeRhythm = isOriginalMode ? "NONE" : tokens.bassDrum;
+  const activeArtic = isOriginalMode ? 0.95 : tokens.artic;
+
+  events.forEach((e, i) => {
+    let idx = Math.floor(e.startSec * SR);
+    if (idx >= totalSamples) return;
+    let prog = (i % 16) / 16, dyn = 1.0;
+    if (!isOriginalMode) {
+      if (tokens.dynGrad === "CRESCENDO") dyn = 0.65 + 0.65 * prog;
+      else if (tokens.dynGrad === "DIMINUENDO") dyn = 1.15 - 0.55 * prog;
+    }
+
+    if (activeRhythm !== "NONE" && (e.startSec - prevEnd > 0.08 || e.durSec >= 0.25 || i % 2 === 0)) {
+      let bf = midiToFreq(applyModalToken(e.bassMidi, rootKey, tokens.mode, tokens.oct, true));
+      let bLen = Math.floor(SR * Math.min(e.durSec * 1.15, 0.35)), pB = 0;
+      for (let b = 0; b < bLen && idx + b < totalSamples; b++) {
+        pB += (2 * Math.PI * bf) / SR;
+        let s = activeRhythm === "NES_POP" ? triWave(pB)*Math.exp(-(b/SR)*7.5)*0.36 : Math.tanh(Math.sin(pB)*1.5)*Math.exp(-(b/SR)*4.5)*0.40;
+        left[idx+b] += s*dyn; right[idx+b] += s*dyn;
+      }
+    }
+
+    let freq = midiToFreq(applyModalToken(e.midi, rootKey, tokens.mode, tokens.oct, false));
+    let playDur = e.durSec * activeArtic;
+    if (activeLead === "SQUARE") playDur = Math.min(playDur, 0.26);
+    let sLen = Math.floor(SR * playDur), pL = 0, pR = 0;
+
+    for (let s = 0; s < sLen && idx + s < totalSamples; s++) {
+      let t = s / SR, fL = freq, fR = freq;
+      if (activeLead === "SQUARE") {
+        let sc = Math.min(0.015, playDur * 0.2);
+        if (t < sc) fL = fR = freq * (0.86 + 0.14 * (t / sc));
+        fR *= 1.0025;
+      } else if (activeLead === "SAW") fR *= 1.0045;
+      else if (activeLead === "VIB_SINE") {
+        let vib = 0.0045 * Math.min(1, Math.max(0, (t - 0.15) / Math.max(1e-4, playDur)));
+        fL = freq * (1 + vib * Math.sin(2 * Math.PI * 4.8 * t));
+        fR = freq * (1 + vib * Math.sin(2 * Math.PI * 4.8 * t + Math.PI / 2));
+      } else if (activeLead === "CELESTA") fR *= 1.0012;
+
+      pL += (2 * Math.PI * fL) / SR; pR += (2 * Math.PI * fR) / SR;
+      let sL = 0, sR = 0, env = 1;
+      if (activeLead === "PIANO") {
+        sL = sR = (Math.sin(pL) + 0.35 * Math.sin(2 * pL) * Math.exp(-t * 4) + 0.12 * Math.sin(3 * pL) * Math.exp(-t * 6)) * 0.36;
+        env = Math.min(1, t / 0.008) * Math.exp(-t * 2.2);
+      } else if (activeLead === "SQUARE") {
+        sL = (Math.sin(pL) + 0.32 * Math.sin(3 * pL) + 0.14 * Math.sin(5 * pL)) * 0.30;
+        sR = (Math.sin(pR) + 0.32 * Math.sin(3 * pR) + 0.14 * Math.sin(5 * pR)) * 0.30;
+        env = Math.exp(-t * 11);
+      } else if (activeLead === "SAW") {
+        sL = Math.tanh(sawWave(pL) * 1.65) * 0.34; sR = Math.tanh(sawWave(pR) * 1.65) * 0.34;
+        env = Math.min(1, t / 0.008) * Math.exp(-t * (2.8 / Math.max(playDur, 0.2)));
+      } else if (activeLead === "VIB_SINE") {
+        sL = (Math.sin(pL) + 0.18 * Math.sin(2 * pL) + 0.06 * triWave(pL)) * 0.30;
+        sR = (Math.sin(pR) + 0.18 * Math.sin(2 * pR) + 0.06 * triWave(pR)) * 0.30;
+        let fade = Math.min(0.045, playDur / 3);
+        env = t < fade ? t / fade : (t > playDur - fade ? (playDur - t) / fade : 1);
+      } else if (activeLead === "CELESTA") {
+        sL = (Math.sin(pL) + 0.15 * Math.sin(2 * pL) + 0.14 * Math.sin(4 * pL)) * 0.30;
+        sR = (Math.sin(pR) + 0.15 * Math.sin(2 * pR) + 0.24 * Math.sin(4 * pR)) * 0.30;
+        env = Math.min(1, t / 0.012) * Math.exp(-t * 2.4);
+      }
+      left[idx+s] += sL * env * dyn; right[idx+s] += sR * env * dyn;
+    }
+    prevEnd = e.startSec + e.durSec;
+  });
+
+  // Melody-Aware Drum Follower
+  if (activeRhythm !== "NONE") {
+    const stepSec = (60 / scaledBpm) / 2;
+    const totalSteps = Math.floor(targetSec / stepSec);
+    const kickBuf = synthKick(activeRhythm === "BOSS_808");
+    const snareBuf = synthSnare(activeRhythm === "BOSS_808");
+    const hatBuf = synthHihat();
+
+    for (let st = 0; st < totalSteps; st++) {
+      const tStart = st * stepSec, tEnd = tStart + stepSec, idx = Math.floor(tStart * SR);
+      if (idx >= totalSamples) break;
+      const notesInStep = events.filter(e => e.startSec >= tStart - 0.02 && e.startSec < tEnd - 0.02);
+      const isSustained = events.some(e => e.startSec < tStart && (e.startSec + e.durSec) > tStart + 0.02);
+      const hasAttack = notesInStep.length > 0, hasGap = !hasAttack && !isSustained;
+      const barStart = Math.floor(st / 8) * 8 * stepSec;
+      const isHighEnergy = events.filter(e => e.startSec >= barStart && e.startSec < barStart + 8 * stepSec).length >= 6;
+      const pIdx = st % 8;
+
+      const kickVol = (pIdx === 0 || pIdx === 4) ? 0.80 : (hasAttack && notesInStep.some(n => n.durSec >= stepSec * 1.4) ? 0.58 : 0);
+      if (kickVol > 0 && !hasGap) {
+        for (let k = 0; k < kickBuf.length && idx + k < totalSamples; k++) { left[idx+k] += kickBuf[k]*kickVol; right[idx+k] += kickBuf[k]*kickVol; }
+      }
+      const nextHasAttack = events.some(e => e.startSec >= tEnd && e.startSec < tEnd + stepSec);
+      if (((pIdx === 2 || pIdx === 6) && !hasGap) || (isHighEnergy && pIdx === 7 && nextHasAttack)) {
+        const sVol = (pIdx === 2 || pIdx === 6) ? 0.62 : 0.38;
+        for (let s = 0; s < snareBuf.length && idx + s < totalSamples; s++) { left[idx+s] += snareBuf[s]*sVol; right[idx+s] += snareBuf[s]*sVol; }
+      }
+      if (isHighEnergy || hasAttack || pIdx % 2 === 0) {
+        const hScale = hasGap ? 0.18 : (hasAttack ? 0.48 : 0.30);
+        for (let h = 0; h < hatBuf.length && idx + h < totalSamples; h++) {
+          left[idx+h] += hatBuf[h] * (pIdx % 2 === 0 ? hScale : hScale * 0.5);
+          right[idx+h] += hatBuf[h] * (pIdx % 2 === 0 ? hScale * 0.5 : hScale);
+        }
+      }
+    }
+  }
+
+  if (!isOriginalMode) {
+    if (tokens.space === "PING_PONG") applyDelay(left, right, 45 / scaledBpm, 0.32, 0.22);
+    else if (tokens.space === "CATHEDRAL") applyReverb(left, right, 0.45, 0.84);
+    else if (tokens.space === "SHIMMER") { applyDelay(left, right, 60 / scaledBpm, 0.42, 0.28); applyReverb(left, right, 0.38, 0.80); }
+  }
+
+  let maxV = 0.0001;
+  for (let i = 0; i < totalSamples; i++) { let a = Math.max(Math.abs(left[i]), Math.abs(right[i])); if (a > maxV) maxV = a; }
+  const norm = 0.88 / maxV;
+  for (let i = 0; i < totalSamples; i++) { left[i] *= norm; right[i] *= norm; }
+  return { left, right, totalSamples };
 }
 
 // ==========================================
 // 4. Visualizers
 // ==========================================
-function drawSpectrum() {
-  const c = document.getElementById("spectrumCanvas");
+function drawPianoRoll(events, curSec) {
+  const c = document.getElementById("pianoRollCanvas");
   const dpr = window.devicePixelRatio || 1, r = c.getBoundingClientRect();
   if (c.width !== r.width * dpr || c.height !== r.height * dpr) { c.width = r.width * dpr; c.height = r.height * dpr; }
   const ctx = c.getContext("2d"); ctx.save(); ctx.scale(dpr, dpr);
   const W = r.width, H = r.height;
   ctx.fillStyle = "#0d1016"; ctx.fillRect(0, 0, W, H);
-  if (isPlaying && dsp) {
-    const data = new Uint8Array(dsp.analyserFreq.frequencyBinCount);
-    dsp.analyserFreq.getByteFrequencyData(data);
-    const bars = 64, step = Math.floor(data.length / bars), bw = W / bars;
-    for (let i = 0; i < bars; i++) {
-      const val = data[i * step] / 255;
-      const bh = val * (H - 18);
-      ctx.fillStyle = isOriginalMode ? "#d1be9c" : (params.grit > 20 ? "#c4928e" : "#9eb09e");
-      ctx.globalAlpha = 0.82;
-      ctx.fillRect(i * bw + 1, H - bh, bw - 2, bh);
-    }
+  const minM = 48, maxM = 84, range = maxM - minM, nH = Math.max(5, H / range);
+  const pxPerSec = W / 6.0, playX = W * 0.25;
+  const col = isOriginalMode ? "#d1be9c" : ({ MAJOR:"#9eb09e", PHRYGIAN:"#c4928e", NAT_MINOR:"#939bb5", DORIAN:"#d1be9c" }[currentTokens.mode] || "#9eb09e");
+  for (let e of events) {
+    if (e.startSec + e.durSec < curSec - 1.5 || e.startSec > curSec + 4.5) continue;
+    const dm = Math.max(minM, Math.min(maxM, e.midi + (isOriginalMode ? 0 : currentTokens.oct * 12)));
+    const x = playX + (e.startSec - curSec) * pxPerSec, w = Math.max(4, e.durSec * pxPerSec - 2);
+    const y = H - ((dm - minM) / range) * H - nH / 2;
+    const on = curSec >= e.startSec && curSec <= e.startSec + e.durSec;
+    ctx.fillStyle = on ? "#fff8e1" : col; ctx.globalAlpha = on ? 1 : 0.78;
+    ctx.beginPath(); ctx.roundRect(x, y, w, nH, 3); ctx.fill();
   }
+  ctx.globalAlpha = 0.8; ctx.strokeStyle = "#e9d8a6"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(playX, 0); ctx.lineTo(playX, H); ctx.stroke();
   ctx.restore();
 }
 
@@ -566,9 +779,9 @@ function drawScope() {
   const W = r.width, H = r.height;
   ctx.fillStyle = "#0d1016"; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = "rgba(152,161,176,0.22)"; ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
-  if (isPlaying && dsp) {
-    const bL = new Float32Array(dsp.analyserL.fftSize), bR = new Float32Array(dsp.analyserR.fftSize);
-    dsp.analyserL.getFloatTimeDomainData(bL); dsp.analyserR.getFloatTimeDomainData(bR);
+  if (isPlaying && analyserL && analyserR) {
+    const bL = new Float32Array(analyserL.fftSize), bR = new Float32Array(analyserR.fftSize);
+    analyserL.getFloatTimeDomainData(bL); analyserR.getFloatTimeDomainData(bR);
     [{d:bL,c:"#9eb09e"},{d:bR,c:"#939bb5"}].forEach(ch => {
       ctx.strokeStyle = ch.c; ctx.lineWidth = 1.8; ctx.beginPath();
       for (let i = 0; i < ch.d.length; i++) {
@@ -582,88 +795,163 @@ function drawScope() {
 }
 
 // ==========================================
-// 5. UI Binding
+// 5. UI Binding & Transport
 // ==========================================
-function fmtTime(sec) {
-  const s = Math.max(0, Math.floor(sec || 0));
-  return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
-}
-function updateTimeUI(cur) {
-  document.getElementById("timeBadge").innerText = `${fmtTime(cur)} / ${fmtTime(audioBuffer ? audioBuffer.duration : 0)}`;
-}
-function syncUI() {
-  document.getElementById("ctrlRate").value = params.rate;
-  document.getElementById("rateVal").innerText = `${Number(params.rate).toFixed(2)}x`;
-  document.getElementById("ctrlLpf").value = params.lpf;
-  document.getElementById("lpfVal").innerText = `${params.lpf} Hz`;
-  document.getElementById("ctrlGrit").value = params.grit;
-  document.getElementById("gritVal").innerText = `${params.grit}%`;
-  document.getElementById("ctrlSpace").value = params.space;
+function syncUIWithTokens() {
+  document.getElementById("tokMode").value = currentTokens.mode;
+  document.getElementById("tokOct").value = String(currentTokens.oct);
+  document.getElementById("tokLead").value = currentTokens.leadInst;
+  document.getElementById("tokRhythm").value = currentTokens.bassDrum;
+  document.getElementById("tokDyn").value = currentTokens.dynGrad;
+  document.getElementById("tokSpace").value = currentTokens.space;
+  document.getElementById("tokTempo").value = currentTokens.tempo;
+  document.getElementById("tempoVal").innerText = Number(currentTokens.tempo).toFixed(2) + "x";
+  document.getElementById("tokArtic").value = currentTokens.artic;
+  document.getElementById("articVal").innerText = Number(currentTokens.artic).toFixed(2);
   document.getElementById("tokenSequenceText").innerText = isOriginalMode
-    ? `[ORIGINAL_BYPASS] [RATE_1.00x] [LPF_20000Hz] [GRIT_0%] [SPACE_DRY]`
-    : `[AUDIO_DSP] [RATE_${Number(params.rate).toFixed(2)}x] [LPF_${params.lpf}Hz] [GRIT_${params.grit}%] [SPACE_${params.space}]`;
+    ? `[ORIGINAL_MODE] [BPM_${Math.round(baseBpm)}] [CLEAN_PIANO]`
+    : `[MODE_${currentTokens.mode}] [OCT_${currentTokens.oct>=0?'+':''}${currentTokens.oct}] [LEAD_${currentTokens.leadInst}] [RHYTHM_${currentTokens.bassDrum}] [TEMPO_${Number(currentTokens.tempo).toFixed(2)}x] [ARTIC_${Number(currentTokens.artic).toFixed(2)}] [DYN_${currentTokens.dynGrad}] [SPACE_${currentTokens.space}]`;
 }
 
-// Events
-document.getElementById("audioFileInput").addEventListener("change", e => loadAudioFile(e.target.files[0]));
+function rerenderAudio(autoPlay = false) {
+  const tScale = isOriginalMode ? 1.0 : currentTokens.tempo;
+  const scaledBpm = baseBpm * tScale;
+  loopedEvents = loopMelody(rawSkyline, TARGET_SEC, tScale);
+  renderedStereo = renderAudio(loopedEvents, currentTokens, TARGET_SEC, scaledBpm);
+  document.getElementById("dspParams").innerText = `Sample Rate: ${SR} Hz | BPM: ${Math.round(scaledBpm)} | Notes: ${loopedEvents.length}`;
+  drawPianoRoll(loopedEvents, pauseOffset);
+  drawScope();
+  if (autoPlay) playAudio();
+}
+
+function stopAudio() {
+  if (sourceNode) { try { sourceNode.stop(); } catch(e){} sourceNode.disconnect(); sourceNode = null; }
+  if (rafId) cancelAnimationFrame(rafId);
+  isPlaying = false; pauseOffset = 0;
+  document.getElementById("progressBar").value = 0;
+  document.getElementById("timeBadge").innerText = `00:00 / 00:${TARGET_SEC}`;
+  document.getElementById("trackStatus").innerText = "Status: Stopped";
+  drawPianoRoll(loopedEvents, 0);
+}
+
+function playAudio() {
+  if (!renderedStereo) return;
+  if (sourceNode) { try { sourceNode.stop(); } catch(e){} sourceNode = null; }
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR });
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  const buf = audioCtx.createBuffer(2, renderedStereo.totalSamples, SR);
+  buf.getChannelData(0).set(renderedStereo.left);
+  buf.getChannelData(1).set(renderedStereo.right);
+  sourceNode = audioCtx.createBufferSource(); sourceNode.buffer = buf;
+  const sp = audioCtx.createChannelSplitter(2);
+  analyserL = audioCtx.createAnalyser(); analyserR = audioCtx.createAnalyser();
+  analyserL.fftSize = 1024; analyserR.fftSize = 1024;
+  sourceNode.connect(sp); sp.connect(analyserL, 0); sp.connect(analyserR, 1);
+  sourceNode.connect(audioCtx.destination);
+  playStartTime = audioCtx.currentTime - pauseOffset;
+  sourceNode.start(0, pauseOffset); isPlaying = true;
+  document.getElementById("trackStatus").innerText = isOriginalMode ? "Status: Playing original extracted melody..." : "Status: Playing token-rebuilt accompaniment...";
+  function tick() {
+    if (!isPlaying) return;
+    let cur = audioCtx.currentTime - playStartTime;
+    if (cur >= TARGET_SEC) { stopAudio(); return; }
+    pauseOffset = cur;
+    document.getElementById("progressBar").value = cur;
+    document.getElementById("timeBadge").innerText = `${String(Math.floor(cur/60)).padStart(2,'0')}:${String(Math.floor(cur%60)).padStart(2,'0')} / 00:${TARGET_SEC}`;
+    drawPianoRoll(loopedEvents, cur); drawScope();
+    rafId = requestAnimationFrame(tick);
+  }
+  rafId = requestAnimationFrame(tick);
+}
+
+async function handleAudioUpload(file) {
+  if (!file) return;
+  stopAudio();
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR });
+  if (audioCtx.state === "suspended") await audioCtx.resume();
+
+  document.getElementById("trackStatus").innerText = `Decoding audio: ${file.name}...`;
+  uploadedFileName = file.name;
+  uploadedBuffer = await audioCtx.decodeAudioData(await file.arrayBuffer());
+  document.getElementById("extractBtn").disabled = false;
+  document.getElementById("trackStatus").innerText = `Loaded: ${file.name} — Click "Extract Melody"`;
+}
+
+document.getElementById("audioFileInput").addEventListener("change", e => handleAudioUpload(e.target.files[0]));
 const dropZone = document.getElementById("dropZone");
 dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
 dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
 dropZone.addEventListener("drop", e => {
   e.preventDefault(); dropZone.classList.remove("dragover");
-  if (e.dataTransfer.files.length) loadAudioFile(e.dataTransfer.files[0]);
+  if (e.dataTransfer.files.length) handleAudioUpload(e.dataTransfer.files[0]);
+});
+
+document.getElementById("extractBtn").addEventListener("click", () => {
+  if (!uploadedBuffer) return;
+  document.getElementById("trackStatus").innerText = `Extracting melody from ${uploadedFileName}...`;
+  setTimeout(() => {
+    rawSkyline = extractMelodyFromAudioBuffer(uploadedBuffer, TARGET_SEC);
+    document.getElementById("trackStatus").innerText = `Extracted ${rawSkyline.length} notes from ${uploadedFileName}`;
+    rerenderAudio(true);
+  }, 30);
 });
 
 document.getElementById("origModeBtn").addEventListener("click", () => {
   isOriginalMode = !isOriginalMode;
   document.getElementById("origModeBtn").classList.toggle("active", isOriginalMode);
-  document.getElementById("vaLabelText").innerText = isOriginalMode ? "Original (Bypass)" : "Custom DSP";
-  syncUI(); drawVAPlane(); applyDSPParams();
+  document.getElementById("vaLabelText").innerText = isOriginalMode ? "Original" : "Custom Tokens";
+  syncUIWithTokens(); drawVAPlane(); rerenderAudio(isPlaying);
 });
 
-document.querySelectorAll(".chip").forEach(btn => {
-  btn.addEventListener("click", () => {
-    vaState.v = parseFloat(btn.dataset.v);
-    vaState.a = parseFloat(btn.dataset.a);
-    mapVAToDSP(vaState.v, vaState.a);
-  });
-});
-
-["ctrlRate", "ctrlLpf", "ctrlGrit", "ctrlSpace"].forEach(id => {
+["tokMode","tokOct","tokLead","tokRhythm","tokDyn","tokSpace","tokTempo","tokArtic"].forEach(id => {
   document.getElementById(id).addEventListener("input", () => {
     isOriginalMode = false;
     document.getElementById("origModeBtn").classList.remove("active");
-    params.rate = parseFloat(document.getElementById("ctrlRate").value);
-    params.lpf = parseInt(document.getElementById("ctrlLpf").value, 10);
-    params.grit = parseInt(document.getElementById("ctrlGrit").value, 10);
-    params.space = document.getElementById("ctrlSpace").value;
-    syncUI(); drawVAPlane(); applyDSPParams();
+    currentTokens.mode = document.getElementById("tokMode").value;
+    currentTokens.oct = parseInt(document.getElementById("tokOct").value, 10);
+    currentTokens.leadInst = document.getElementById("tokLead").value;
+    currentTokens.bassDrum = document.getElementById("tokRhythm").value;
+    currentTokens.dynGrad = document.getElementById("tokDyn").value;
+    currentTokens.space = document.getElementById("tokSpace").value;
+    currentTokens.tempo = parseFloat(document.getElementById("tokTempo").value);
+    currentTokens.artic = parseFloat(document.getElementById("tokArtic").value);
+    syncUIWithTokens(); drawVAPlane(); rerenderAudio(isPlaying);
   });
 });
 
-document.getElementById("volSlider").addEventListener("input", e => {
-  if (dsp && dsp.masterGain) dsp.masterGain.gain.setTargetAtTime(parseFloat(e.target.value), audioCtx.currentTime, 0.03);
-});
-
-document.getElementById("progressBar").addEventListener("input", e => {
-  if (!audioBuffer) return;
-  pauseOffset = parseFloat(e.target.value);
-  updateTimeUI(pauseOffset);
-  if (isPlaying) startPlayback();
-});
-
-document.getElementById("playBtn").addEventListener("click", () => { if (!isPlaying) startPlayback(); });
-document.getElementById("pauseBtn").addEventListener("click", pausePlayback);
-document.getElementById("stopBtn").addEventListener("click", stopPlayback);
+document.getElementById("playBtn").addEventListener("click", playAudio);
+document.getElementById("stopBtn").addEventListener("click", stopAudio);
 document.getElementById("copyTokenBtn").addEventListener("click", () => {
   navigator.clipboard.writeText(document.getElementById("tokenSequenceText").innerText);
   const b = document.getElementById("copyTokenBtn");
   b.innerText = "Copied!"; setTimeout(() => b.innerText = "Copy Tokens", 1200);
 });
+document.getElementById("exportBtn").addEventListener("click", () => {
+  if (!renderedStereo) return;
+  const { left, right, totalSamples } = renderedStereo;
+  const buf = new ArrayBuffer(44 + totalSamples * 4), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0,"RIFF"); v.setUint32(4,36+totalSamples*4,true); w(8,"WAVE");
+  w(12,"fmt "); v.setUint32(16,16,true); v.setUint16(20,1,true);
+  v.setUint16(22,2,true); v.setUint32(24,SR,true); v.setUint32(28,SR*4,true);
+  v.setUint16(32,4,true); v.setUint16(34,16,true);
+  w(36,"data"); v.setUint32(40,totalSamples*4,true);
+  let off = 44;
+  for (let i = 0; i < totalSamples; i++) {
+    v.setInt16(off, Math.max(-1, Math.min(1, left[i])) * 0x7FFF, true); off += 2;
+    v.setInt16(off, Math.max(-1, Math.min(1, right[i])) * 0x7FFF, true); off += 2;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([v], { type: "audio/wav" }));
+  a.download = isOriginalMode ? "extracted_original.wav" : `audio_dynamode_${currentTokens.mode}.wav`;
+  a.click();
+});
 
-// Init
+// Initialize
+rawSkyline = getDefaultDemoMelody();
 drawVAPlane();
-syncUI();
+syncUIWithTokens();
+rerenderAudio(false);
 </script>
 </body>
 </html>
