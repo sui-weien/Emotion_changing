@@ -322,7 +322,7 @@ let isPlaying = false, playStartTime = 0, pauseOffset = 0, rafId = null;
 const VA_LABELS = [
   { name: "Excited",      v:  0.65, a:  0.72 },
   { name: "Joy / Happy",  v:  0.50, a:  0.32 },
-  { name: "Angry",        v: -0.65, a:  0.72 },
+  { name: "Angry",        v: -0.65, a:  0.7R2 },
   { name: "Tense / Boss", v: -0.50, a:  0.32 },
   { name: "Sad",          v: -0.62, a: -0.40 },
   { name: "Lonely",       v: -0.45, a: -0.72 },
@@ -370,11 +370,11 @@ function drawVAPlane() {
   ctx.font = "600 11px sans-serif";
   ctx.textAlign = "center";
   ctx.fillText("High Arousal", cx, 15);
-  ctx.fillText("Low Arousal", cx, H - 7);
+  ctx.fillText("Low", cx, H - 7);
   ctx.textAlign = "left";
   ctx.fillText("Negative", 8, cy - 7);
   ctx.textAlign = "right";
-  ctx.fillText("Positive", W - 8, cy - 7);
+  ctx.fillText("Positive Valence", W - 8, cy - 7);
 
   ctx.font = "600 12px sans-serif";
   ctx.textAlign = "center";
