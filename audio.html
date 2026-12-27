@@ -156,6 +156,7 @@
       font-size: 12px; color: var(--text-muted);
       display: flex; justify-content: space-between;
       border-top: 1px solid var(--border-color); padding-top: 10px;
+      gap: 10px; flex-wrap: wrap;
     }
   </style>
 </head>
@@ -178,11 +179,7 @@
         <div class="card-title"><span>1. Select or Upload Audio Track</span></div>
 
         <select id="repoAudioSelect">
-          <option value="">-- Choose a track from audio_files/ --</option>
-          <option value="audio_files/ILLIT Karitekita Neko.mp3">ILLIT — Karitekita Neko</option>
-          <option value="audio_files/NewJeans How Sweet.mp3">NewJeans — How Sweet</option>
-          <option value="audio_files/NewJeans OMG.mp3">NewJeans — OMG</option>
-          <option value="audio_files/NewJeans Supernatural.mp3">NewJeans — Supernatural</option>
+          <option value="">-- Loading audio_files/ from GitHub... --</option>
         </select>
 
         <label class="file-drop" id="dropZone" for="audioFileInput">
@@ -281,7 +278,7 @@
 // ==========================================
 let audioCtx = null;
 let audioBuffer = null;
-let dsp = null; // { source, filter, shaper, convolver, dryGain, wetGain, masterGain, analyserL, analyserR, analyserFreq }
+let dsp = null;
 
 let isPlaying = false;
 let isOriginalMode = false;
@@ -438,20 +435,61 @@ function applyDSPParams() {
 }
 
 // ==========================================
-// 3. Playback & File Loading
+// 3. Auto-Load GitHub audio_files/ & Playback
 // ==========================================
-async function loadRepoAudio(filePath) {
+async function loadAudioListFromGitHub() {
+  const select = document.getElementById("repoAudioSelect");
+  const apiUrl = "https://api.github.com/repos/sui-weien/Emotion_changing/contents/audio_files";
+
+  try {
+    const res = await fetch(apiUrl);
+    if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
+    const files = await res.json();
+    const audios = files.filter(f => /\.(mp3|wav|m4a|ogg)$/i.test(f.name));
+
+    if (!audios.length) {
+      select.innerHTML = `<option value="">-- No audio files found in audio_files/ --</option>`;
+      return;
+    }
+
+    select.innerHTML = `<option value="">-- Choose a track from audio_files/ (${audios.length}) --</option>`;
+    audios.forEach(f => {
+      const opt = document.createElement("option");
+      // Uses download_url so it works both on GitHub Pages AND when opened locally via file://
+      opt.value = window.location.protocol === "file:" ? f.download_url : `audio_files/${f.name}`;
+      opt.dataset.rawUrl = f.download_url;
+      opt.textContent = f.name.replace(/\.(mp3|wav|m4a|ogg)$/i, "");
+      select.appendChild(opt);
+    });
+  } catch (err) {
+    // Fallback list if GitHub API rate-limits or repo is offline
+    select.innerHTML = `
+      <option value="">-- Choose a track from audio_files/ --</option>
+      <option value="audio_files/ILLIT Karitekita Neko.mp3">ILLIT Karitekita Neko</option>
+      <option value="audio_files/NewJeans How Sweet.mp3">NewJeans How Sweet</option>
+      <option value="audio_files/NewJeans OMG.mp3">NewJeans OMG</option>
+      <option value="audio_files/NewJeans Supernatural.mp3">NewJeans Supernatural</option>
+    `;
+    document.getElementById("trackStatus").innerText = `Status: Using fallback list (${err.message})`;
+  }
+}
+
+async function loadRepoAudio(filePath, rawFallbackUrl = "") {
   if (!filePath) return;
   stopPlayback();
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === "suspended") await audioCtx.resume();
 
-  const fileName = filePath.split("/").pop();
+  const fileName = decodeURIComponent(filePath.split("/").pop());
   document.getElementById("trackStatus").innerText = `Loading: ${fileName}...`;
 
   try {
-    const res = await fetch(encodeURI(filePath));
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    let url = filePath.startsWith("http") ? filePath : encodeURI(filePath);
+    let res = await fetch(url);
+    if (!res.ok && rawFallbackUrl) {
+      res = await fetch(rawFallbackUrl);
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status} (${url})`);
 
     const ab = await res.arrayBuffer();
     audioBuffer = await audioCtx.decodeAudioData(ab);
@@ -463,8 +501,8 @@ async function loadRepoAudio(filePath) {
     updateTimeUI(0);
     startPlayback();
   } catch (err) {
-    document.getElementById("trackStatus").innerText = `Failed to load file (use Live Server or GitHub Pages).`;
-    console.error(err);
+    document.getElementById("trackStatus").innerText = `Error: ${err.message}`;
+    console.error("Audio load error:", err);
   }
 }
 
@@ -475,15 +513,20 @@ async function loadAudioFile(file) {
   if (audioCtx.state === "suspended") await audioCtx.resume();
 
   document.getElementById("trackStatus").innerText = `Decoding: ${file.name}...`;
-  const ab = await file.arrayBuffer();
-  audioBuffer = await audioCtx.decodeAudioData(ab);
-  pauseOffset = 0;
+  try {
+    const ab = await file.arrayBuffer();
+    audioBuffer = await audioCtx.decodeAudioData(ab);
+    pauseOffset = 0;
 
-  document.getElementById("progressBar").max = audioBuffer.duration.toFixed(1);
-  document.getElementById("trackStatus").innerText = `Loaded: ${file.name}`;
-  document.getElementById("dspParams").innerText = `Sample Rate: ${audioBuffer.sampleRate} Hz | Duration: ${fmtTime(audioBuffer.duration)}`;
-  updateTimeUI(0);
-  startPlayback();
+    document.getElementById("progressBar").max = audioBuffer.duration.toFixed(1);
+    document.getElementById("trackStatus").innerText = `Loaded: ${file.name}`;
+    document.getElementById("dspParams").innerText = `Sample Rate: ${audioBuffer.sampleRate} Hz | Duration: ${fmtTime(audioBuffer.duration)}`;
+    updateTimeUI(0);
+    startPlayback();
+  } catch (err) {
+    document.getElementById("trackStatus").innerText = `Decode error: ${err.message}`;
+    console.error(err);
+  }
 }
 
 function startPlayback() {
@@ -640,7 +683,10 @@ function syncUI() {
 }
 
 // Events
-document.getElementById("repoAudioSelect").addEventListener("change", e => loadRepoAudio(e.target.value));
+document.getElementById("repoAudioSelect").addEventListener("change", e => {
+  const opt = e.target.options[e.target.selectedIndex];
+  loadRepoAudio(e.target.value, opt ? opt.dataset.rawUrl : "");
+});
 document.getElementById("audioFileInput").addEventListener("change", e => loadAudioFile(e.target.files[0]));
 const dropZone = document.getElementById("dropZone");
 dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
@@ -700,6 +746,7 @@ document.getElementById("copyTokenBtn").addEventListener("click", () => {
 // Init
 drawVAPlane();
 syncUI();
+loadAudioListFromGitHub();
 </script>
 </body>
 </html>
