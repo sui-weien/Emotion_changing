@@ -266,7 +266,7 @@
 
         <div class="info-footer">
           <span id="trackStatus">Status: Select a track or upload an MP3/WAV to begin</span>
-          <span id="dspParams">Engine: Real-Time Web Audio DSP</span>
+          <span id="dspParams">Engine: Real-Time Web Audio DSP (&lt;audio&gt; stream)</span>
         </div>
       </div>
     </div>
@@ -274,16 +274,19 @@
 
 <script>
 // ==========================================
-// State & Web Audio Graph
+// State & Web Audio Graph (<audio> element)
 // ==========================================
 let audioCtx = null;
-let audioBuffer = null;
 let dsp = null;
+let mediaSourceNode = null;
+let currentObjectUrl = null;
+
+const mediaEl = new Audio();
+mediaEl.crossOrigin = "anonymous";
+mediaEl.loop = true;
 
 let isPlaying = false;
 let isOriginalMode = false;
-let startTime = 0;
-let pauseOffset = 0;
 let rafId = null;
 
 let vaState = { v: 0.50, a: 0.35 };
@@ -412,11 +415,56 @@ function makeSaturationCurve(gritPct) {
   return curve;
 }
 
+function setupMediaDSP() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (mediaSourceNode) return;
+
+  mediaSourceNode = audioCtx.createMediaElementSource(mediaEl);
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = "lowpass";
+
+  const shaper = audioCtx.createWaveShaper();
+  const convolver = audioCtx.createConvolver();
+  convolver.buffer = createReverbImpulse(audioCtx, 2.7, 2.5);
+
+  const dryGain = audioCtx.createGain();
+  const wetGain = audioCtx.createGain();
+  const masterGain = audioCtx.createGain();
+  masterGain.gain.value = parseFloat(document.getElementById("volSlider").value);
+
+  const sp = audioCtx.createChannelSplitter(2);
+  const analyserL = audioCtx.createAnalyser();
+  const analyserR = audioCtx.createAnalyser();
+  const analyserFreq = audioCtx.createAnalyser();
+  analyserL.fftSize = 1024;
+  analyserR.fftSize = 1024;
+  analyserFreq.fftSize = 512;
+
+  mediaSourceNode.connect(filter);
+  filter.connect(shaper);
+  shaper.connect(dryGain);
+  shaper.connect(convolver);
+  convolver.connect(wetGain);
+  dryGain.connect(masterGain);
+  wetGain.connect(masterGain);
+
+  masterGain.connect(sp);
+  sp.connect(analyserL, 0);
+  sp.connect(analyserR, 1);
+  masterGain.connect(analyserFreq);
+  masterGain.connect(audioCtx.destination);
+
+  dsp = { filter, shaper, convolver, dryGain, wetGain, masterGain, analyserL, analyserR, analyserFreq };
+  applyDSPParams();
+}
+
 function applyDSPParams() {
+  mediaEl.playbackRate = isOriginalMode ? 1.0 : params.rate;
   if (!dsp || !audioCtx) return;
   const now = audioCtx.currentTime;
+
   if (isOriginalMode) {
-    dsp.source.playbackRate.setTargetAtTime(1.0, now, 0.05);
     dsp.filter.frequency.setTargetAtTime(20000, now, 0.05);
     dsp.shaper.curve = makeSaturationCurve(0);
     dsp.dryGain.gain.setTargetAtTime(1.0, now, 0.05);
@@ -424,7 +472,6 @@ function applyDSPParams() {
     return;
   }
 
-  dsp.source.playbackRate.setTargetAtTime(params.rate, now, 0.06);
   dsp.filter.frequency.setTargetAtTime(params.lpf, now, 0.06);
   dsp.shaper.curve = makeSaturationCurve(params.grit);
 
@@ -455,14 +502,12 @@ async function loadAudioListFromGitHub() {
     select.innerHTML = `<option value="">-- Choose a track from audio_files/ (${audios.length}) --</option>`;
     audios.forEach(f => {
       const opt = document.createElement("option");
-      // Uses download_url so it works both on GitHub Pages AND when opened locally via file://
       opt.value = window.location.protocol === "file:" ? f.download_url : `audio_files/${f.name}`;
       opt.dataset.rawUrl = f.download_url;
       opt.textContent = f.name.replace(/\.(mp3|wav|m4a|ogg)$/i, "");
       select.appendChild(opt);
     });
   } catch (err) {
-    // Fallback list if GitHub API rate-limits or repo is offline
     select.innerHTML = `
       <option value="">-- Choose a track from audio_files/ --</option>
       <option value="audio_files/ILLIT Karitekita Neko.mp3">ILLIT Karitekita Neko</option>
@@ -474,119 +519,62 @@ async function loadAudioListFromGitHub() {
   }
 }
 
-async function loadRepoAudio(filePath, rawFallbackUrl = "") {
+async function playAudioSource(url, labelName) {
+  stopPlayback();
+  setupMediaDSP();
+  if (audioCtx.state === "suspended") await audioCtx.resume();
+
+  document.getElementById("trackStatus").innerText = `Loading: ${labelName}...`;
+  mediaEl.src = url;
+  mediaEl.load();
+
+  mediaEl.onloadedmetadata = () => {
+    document.getElementById("progressBar").max = (mediaEl.duration || 0).toFixed(1);
+    document.getElementById("dspParams").innerText = `Duration: ${fmtTime(mediaEl.duration)}`;
+    updateTimeUI(0);
+  };
+
+  mediaEl.oncanplay = () => {
+    document.getElementById("trackStatus").innerText = `Loaded: ${labelName}`;
+    mediaEl.play().then(() => {
+      isPlaying = true;
+      startVisualLoop();
+    }).catch(err => {
+      document.getElementById("trackStatus").innerText = `Ready — click ▶ Play (${err.message})`;
+    });
+    mediaEl.oncanplay = null;
+  };
+
+  mediaEl.onerror = () => {
+    document.getElementById("trackStatus").innerText = `Error: Could not play ${labelName}`;
+    console.error("Media error:", mediaEl.error);
+  };
+}
+
+function loadRepoAudio(filePath, rawFallbackUrl = "") {
   if (!filePath) return;
-  stopPlayback();
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === "suspended") await audioCtx.resume();
-
   const fileName = decodeURIComponent(filePath.split("/").pop());
-  document.getElementById("trackStatus").innerText = `Loading: ${fileName}...`;
-
-  try {
-    let url = filePath.startsWith("http") ? filePath : encodeURI(filePath);
-    let res = await fetch(url);
-    if (!res.ok && rawFallbackUrl) {
-      res = await fetch(rawFallbackUrl);
-    }
-    if (!res.ok) throw new Error(`HTTP ${res.status} (${url})`);
-
-    const ab = await res.arrayBuffer();
-    audioBuffer = await audioCtx.decodeAudioData(ab);
-    pauseOffset = 0;
-
-    document.getElementById("progressBar").max = audioBuffer.duration.toFixed(1);
-    document.getElementById("trackStatus").innerText = `Loaded: ${fileName}`;
-    document.getElementById("dspParams").innerText = `Sample Rate: ${audioBuffer.sampleRate} Hz | Duration: ${fmtTime(audioBuffer.duration)}`;
-    updateTimeUI(0);
-    startPlayback();
-  } catch (err) {
-    document.getElementById("trackStatus").innerText = `Error: ${err.message}`;
-    console.error("Audio load error:", err);
-  }
+  const url = (window.location.protocol === "file:" && rawFallbackUrl)
+    ? rawFallbackUrl
+    : (filePath.startsWith("http") ? filePath : encodeURI(filePath));
+  playAudioSource(url, fileName);
 }
 
-async function loadAudioFile(file) {
+function loadAudioFile(file) {
   if (!file) return;
-  stopPlayback();
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === "suspended") await audioCtx.resume();
-
-  document.getElementById("trackStatus").innerText = `Decoding: ${file.name}...`;
-  try {
-    const ab = await file.arrayBuffer();
-    audioBuffer = await audioCtx.decodeAudioData(ab);
-    pauseOffset = 0;
-
-    document.getElementById("progressBar").max = audioBuffer.duration.toFixed(1);
-    document.getElementById("trackStatus").innerText = `Loaded: ${file.name}`;
-    document.getElementById("dspParams").innerText = `Sample Rate: ${audioBuffer.sampleRate} Hz | Duration: ${fmtTime(audioBuffer.duration)}`;
-    updateTimeUI(0);
-    startPlayback();
-  } catch (err) {
-    document.getElementById("trackStatus").innerText = `Decode error: ${err.message}`;
-    console.error(err);
-  }
+  if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+  currentObjectUrl = URL.createObjectURL(file);
+  playAudioSource(currentObjectUrl, file.name);
 }
 
-function startPlayback() {
-  if (!audioBuffer) return;
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === "suspended") audioCtx.resume();
-
-  if (dsp && dsp.source) { try { dsp.source.stop(); } catch (e) {} }
-
-  const source = audioCtx.createBufferSource();
-  source.buffer = audioBuffer;
-  source.loop = true;
-
-  const filter = audioCtx.createBiquadFilter();
-  filter.type = "lowpass";
-
-  const shaper = audioCtx.createWaveShaper();
-  const convolver = audioCtx.createConvolver();
-  convolver.buffer = createReverbImpulse(audioCtx, 2.7, 2.5);
-
-  const dryGain = audioCtx.createGain();
-  const wetGain = audioCtx.createGain();
-  const masterGain = audioCtx.createGain();
-  masterGain.gain.value = parseFloat(document.getElementById("volSlider").value);
-
-  const sp = audioCtx.createChannelSplitter(2);
-  const analyserL = audioCtx.createAnalyser();
-  const analyserR = audioCtx.createAnalyser();
-  const analyserFreq = audioCtx.createAnalyser();
-  analyserL.fftSize = 1024;
-  analyserR.fftSize = 1024;
-  analyserFreq.fftSize = 512;
-
-  source.connect(filter);
-  filter.connect(shaper);
-  shaper.connect(dryGain);
-  shaper.connect(convolver);
-  convolver.connect(wetGain);
-  dryGain.connect(masterGain);
-  wetGain.connect(masterGain);
-
-  masterGain.connect(sp);
-  sp.connect(analyserL, 0);
-  sp.connect(analyserR, 1);
-  masterGain.connect(analyserFreq);
-  masterGain.connect(audioCtx.destination);
-
-  dsp = { source, filter, shaper, convolver, dryGain, wetGain, masterGain, analyserL, analyserR, analyserFreq };
-  applyDSPParams();
-
-  startTime = audioCtx.currentTime - pauseOffset;
-  source.start(0, pauseOffset % audioBuffer.duration);
-  isPlaying = true;
-
+function startVisualLoop() {
+  if (rafId) cancelAnimationFrame(rafId);
   function tick() {
-    if (!isPlaying || !audioBuffer) return;
-    const elapsed = (audioCtx.currentTime - startTime) * (isOriginalMode ? 1 : params.rate);
-    const cur = elapsed % audioBuffer.duration;
-    document.getElementById("progressBar").value = cur;
-    updateTimeUI(cur);
+    if (!isPlaying) return;
+    if (!isNaN(mediaEl.duration) && mediaEl.duration > 0) {
+      document.getElementById("progressBar").value = mediaEl.currentTime;
+      updateTimeUI(mediaEl.currentTime);
+    }
     drawSpectrum();
     drawScope();
     rafId = requestAnimationFrame(tick);
@@ -594,19 +582,27 @@ function startPlayback() {
   rafId = requestAnimationFrame(tick);
 }
 
+function startPlayback() {
+  if (!mediaEl.src) return;
+  setupMediaDSP();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  mediaEl.play().then(() => {
+    isPlaying = true;
+    startVisualLoop();
+  }).catch(err => console.error(err));
+}
+
 function pausePlayback() {
-  if (!isPlaying || !audioBuffer) return;
-  pauseOffset = ((audioCtx.currentTime - startTime) * (isOriginalMode ? 1 : params.rate)) % audioBuffer.duration;
-  if (dsp && dsp.source) { try { dsp.source.stop(); } catch (e) {} }
-  if (rafId) cancelAnimationFrame(rafId);
+  mediaEl.pause();
   isPlaying = false;
+  if (rafId) cancelAnimationFrame(rafId);
 }
 
 function stopPlayback() {
-  if (dsp && dsp.source) { try { dsp.source.stop(); } catch (e) {} }
-  if (rafId) cancelAnimationFrame(rafId);
+  mediaEl.pause();
+  try { mediaEl.currentTime = 0; } catch (e) {}
   isPlaying = false;
-  pauseOffset = 0;
+  if (rafId) cancelAnimationFrame(rafId);
   document.getElementById("progressBar").value = 0;
   updateTimeUI(0);
 }
@@ -667,7 +663,7 @@ function fmtTime(sec) {
   return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
 }
 function updateTimeUI(cur) {
-  document.getElementById("timeBadge").innerText = `${fmtTime(cur)} / ${fmtTime(audioBuffer ? audioBuffer.duration : 0)}`;
+  document.getElementById("timeBadge").innerText = `${fmtTime(cur)} / ${fmtTime(isNaN(mediaEl.duration) ? 0 : mediaEl.duration)}`;
 }
 function syncUI() {
   document.getElementById("ctrlRate").value = params.rate;
@@ -728,10 +724,10 @@ document.getElementById("volSlider").addEventListener("input", e => {
 });
 
 document.getElementById("progressBar").addEventListener("input", e => {
-  if (!audioBuffer) return;
-  pauseOffset = parseFloat(e.target.value);
-  updateTimeUI(pauseOffset);
-  if (isPlaying) startPlayback();
+  if (!isNaN(mediaEl.duration) && mediaEl.duration > 0) {
+    mediaEl.currentTime = parseFloat(e.target.value);
+    updateTimeUI(mediaEl.currentTime);
+  }
 });
 
 document.getElementById("playBtn").addEventListener("click", () => { if (!isPlaying) startPlayback(); });
