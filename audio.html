@@ -175,10 +175,18 @@
     <div class="main-grid">
       <!-- Left Panel -->
       <div class="card">
-        <div class="card-title"><span>1. Upload Audio Track</span></div>
+        <div class="card-title"><span>1. Select or Upload Audio Track</span></div>
+
+        <select id="repoAudioSelect">
+          <option value="">-- Choose a track from audio_files/ --</option>
+          <option value="audio_files/ILLIT Karitekita Neko.mp3">ILLIT — Karitekita Neko</option>
+          <option value="audio_files/NewJeans How Sweet.mp3">NewJeans — How Sweet</option>
+          <option value="audio_files/NewJeans OMG.mp3">NewJeans — OMG</option>
+          <option value="audio_files/NewJeans Supernatural.mp3">NewJeans — Supernatural</option>
+        </select>
 
         <label class="file-drop" id="dropZone" for="audioFileInput">
-          🎵 Click or drop <strong>.mp3 / .wav / .m4a</strong> here
+          🎵 Or click / drop <strong>.mp3 / .wav / .m4a</strong> here
           <input type="file" id="audioFileInput" accept="audio/*" style="display:none;" />
         </label>
 
@@ -260,7 +268,7 @@
         </div>
 
         <div class="info-footer">
-          <span id="trackStatus">Status: Upload an MP3/WAV track to begin</span>
+          <span id="trackStatus">Status: Select a track or upload an MP3/WAV to begin</span>
           <span id="dspParams">Engine: Real-Time Web Audio DSP</span>
         </div>
       </div>
@@ -432,6 +440,34 @@ function applyDSPParams() {
 // ==========================================
 // 3. Playback & File Loading
 // ==========================================
+async function loadRepoAudio(filePath) {
+  if (!filePath) return;
+  stopPlayback();
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") await audioCtx.resume();
+
+  const fileName = filePath.split("/").pop();
+  document.getElementById("trackStatus").innerText = `Loading: ${fileName}...`;
+
+  try {
+    const res = await fetch(encodeURI(filePath));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const ab = await res.arrayBuffer();
+    audioBuffer = await audioCtx.decodeAudioData(ab);
+    pauseOffset = 0;
+
+    document.getElementById("progressBar").max = audioBuffer.duration.toFixed(1);
+    document.getElementById("trackStatus").innerText = `Loaded: ${fileName}`;
+    document.getElementById("dspParams").innerText = `Sample Rate: ${audioBuffer.sampleRate} Hz | Duration: ${fmtTime(audioBuffer.duration)}`;
+    updateTimeUI(0);
+    startPlayback();
+  } catch (err) {
+    document.getElementById("trackStatus").innerText = `Failed to load file (use Live Server or GitHub Pages).`;
+    console.error(err);
+  }
+}
+
 async function loadAudioFile(file) {
   if (!file) return;
   stopPlayback();
@@ -604,6 +640,7 @@ function syncUI() {
 }
 
 // Events
+document.getElementById("repoAudioSelect").addEventListener("change", e => loadRepoAudio(e.target.value));
 document.getElementById("audioFileInput").addEventListener("change", e => loadAudioFile(e.target.files[0]));
 const dropZone = document.getElementById("dropZone");
 dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
